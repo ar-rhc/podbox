@@ -1072,6 +1072,9 @@ struct user_settings
 #ifdef HAVE_USBSTACK
     bool debug_log_usb;         /* keep the USB log's file current */
 #endif
+#if defined(USB_ENABLE_SERIAL) && defined(HAVE_USBSTACK)
+    bool usb_serial_log;        /* stream the live log over the USB cable */
+#endif
 
     unsigned char ui_vp_config[64]; /* viewport string for the lists */
 

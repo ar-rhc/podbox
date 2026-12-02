@@ -187,8 +187,8 @@ static union line_coding_buffer line_coding;
  * around 100 bytes without boost, we play safe and limit packet size to 32
  * bytes, it doesn't hurt because data can be sent over several transfers.
  */
-#define BUFFER_SIZE 512
-#define TRANSIT_BUFFER_SIZE 32
+#define BUFFER_SIZE 4096
+#define TRANSIT_BUFFER_SIZE 256
 #define RECV_BUFFER_SIZE 32
 static unsigned char send_buffer[BUFFER_SIZE];
 static unsigned char transit_buffer[TRANSIT_BUFFER_SIZE]

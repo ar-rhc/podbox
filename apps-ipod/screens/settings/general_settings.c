@@ -642,6 +642,9 @@ MENUITEM_SETTING(debug_log_tagcache, &global_settings.debug_log_tagcache, NULL);
 MENUITEM_SETTING(debug_log_artcache, &global_settings.debug_log_artcache, NULL);
 #ifdef HAVE_USBSTACK
 MENUITEM_SETTING(debug_log_usb, &global_settings.debug_log_usb, NULL);
+#if defined(USB_ENABLE_SERIAL) && defined(HAVE_USBSTACK)
+MENUITEM_SETTING(usb_serial_log, &global_settings.usb_serial_log, NULL);
+#endif
 #endif
 MENUITEM_SETTING(debug_log_battery, &global_settings.debug_log_battery, NULL);
 MENUITEM_SETTING(debug_log_playback, &global_settings.debug_log_playback,
@@ -721,6 +724,9 @@ MAKE_MENU(debug_logs_menu, ID2P(LANG_DEBUG_LOG), debug_logs_menu_callback,
             &debug_log_artcache,
 #ifdef HAVE_USBSTACK
             &debug_log_usb,
+#endif
+#if defined(USB_ENABLE_SERIAL) && defined(HAVE_USBSTACK)
+            &usb_serial_log,
 #endif
             &debug_log_battery,
             &debug_log_playback,

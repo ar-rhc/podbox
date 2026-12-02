@@ -406,6 +406,7 @@ system/bg_task.c
 system/library_files.c
 system/debug_log.c
 system/battery_log.c
+system/live_log.c
 #ifdef HAVE_USBSTACK
 system/usb_log_file.c
 #endif
@@ -437,6 +438,7 @@ iap/iap-library.c
  * See sim/README.md. Nothing here reaches a hardware build. */
 #ifdef SIMULATOR
 sim/shim-board.c
+sim/shim-control.c
 sim/shim-buffer.c
 sim/shim-dircache.c
 sim/shim-fs.c

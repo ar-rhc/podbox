@@ -2466,6 +2466,11 @@ const struct settings_list settings[] = {
                   debug_log_usb, LANG_DEBUG_LOG_USB, false,
                   "debug log usb", debug_log_callback),
 #endif
+#if defined(USB_ENABLE_SERIAL) && defined(HAVE_USBSTACK)
+    /* Diagnostics: the live log (system/live_log.h) as a serial port. */
+    OFFON_SETTING(0, usb_serial_log, LANG_USB_SERIAL_LOG, false,
+                  "usb serial log", usb_set_serial),
+#endif
 
 
 

@@ -672,5 +672,7 @@ void voice_thread_set_priority(int priority)
     if (priority > PRIORITY_VOICE)
         priority = PRIORITY_VOICE;
 
+#ifdef HAVE_PRIORITY_SCHEDULING
     thread_set_priority(voice_thread_id, priority);
+#endif
 }

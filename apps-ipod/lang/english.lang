@@ -24247,6 +24247,20 @@
   </voice>
 </phrase>
 <phrase>
+  id: LANG_USB_SERIAL_LOG
+  desc: in Debug Logs: the live log's switch
+  user: core
+  <source>
+    *: "USB Serial Log"
+  </source>
+  <dest>
+    *: "USB Serial Log"
+  </dest>
+  <voice>
+    *: "USB Serial Log"
+  </voice>
+</phrase>
+<phrase>
   id: LANG_DEBUG_LOG_BATTERY
   desc: in Debug Logs: the battery log's switch
   user: core
