@@ -26,6 +26,9 @@
 #include "filetypes.h"
 #include "viewers/text_viewer/text_viewer.h"
 #include "viewers/image_viewer/image_viewer_pub.h"
+#ifdef HAVE_HW_H264
+#include "viewers/video_player/video_player.h"
+#endif
 #include "games/arcade/shell.h"
 #include "dir.h"
 #include "file.h"
@@ -42,7 +45,11 @@ static void read_builtin_types_init(void) INIT_ATTR;
 /* string array for known audio file types (tree_attr == FILE_ATTR_AUDIO) */
 static const char* inbuilt_audio_filetypes[] = {
     "mp3", "mp2", "mpa", "mp1", "ogg", "oga", "wma", "wmv", "asf", "wav",
-    "flac", "ac3", "a52", "mpc", "wv", "m4a", "m4b", "mp4", "mod", "mpga",
+    "flac", "ac3", "a52", "mpc", "wv", "m4a", "m4b",
+#ifndef HAVE_HW_H264 /* the 6G plays .mp4 as video (FILE_ATTR_VID) */
+    "mp4",
+#endif
+    "mod", "mpga",
     "shn", "aif", "aiff", "spx", "opus", "sid", "adx", "nsf", "nsfe", "spc",
     "ape", "mac", "sap", "rm", "ra", "rmvb", "cmc", "cm3", "cmr", "cms", "dmc",
     "dlt", "mpt", "mpd", "rmt", "tmc", "tm8", "tm2", "oma", "aa3", "at3", "mmf",
@@ -104,6 +111,11 @@ static const struct filetype_inbuilt inbuilt_filetypes[] = {
     { "gif",  FILE_ATTR_IMG },
     { "webp", FILE_ATTR_IMG },
     { "pbg",  FILE_ATTR_GAME },
+#ifdef HAVE_HW_H264
+    { "mp4",  FILE_ATTR_VID },
+    { "m4v",  FILE_ATTR_VID },
+    { "mov",  FILE_ATTR_VID },
+#endif
 };
 
 struct fileattr_icon_voice {
@@ -138,6 +150,9 @@ static const struct fileattr_icon_voice inbuilt_attr_icons_voices[] = {
     { FILE_ATTR_BOOK,  Icon_Last_Themeable + 3, -1 },
     { FILE_ATTR_LYRICS, Icon_Last_Themeable + 4, -1 },
     { FILE_ATTR_GAME,  Icon_Plugin,    -1 },
+#ifdef HAVE_HW_H264
+    { FILE_ATTR_VID,   Icon_Plugin,    -1 },
+#endif
 };
 
 static int filetype_inbuilt_index(int tree_attr)
@@ -433,6 +448,11 @@ bool filetype_open_core_viewer(int attr, const char *file, int *rc)
         case FILE_ATTR_GAME:
             *rc = arcade_play(file);
             return true;
+#ifdef HAVE_HW_H264
+        case FILE_ATTR_VID:
+            *rc = video_player(file);
+            return true;
+#endif
     }
     return false;
 }

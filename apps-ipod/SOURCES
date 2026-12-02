@@ -444,3 +444,14 @@ sim/shim-usb.c
 sim/theme_ide.c
 sim/load_code-emscripten.c
 #endif
+
+/* Hardware H.264 video player, ported from the h264_player plugin. The
+ * 6G's decoder only (HAVE_HW_H264). */
+#ifdef HAVE_HW_H264
+viewers/video_player/mp4_demux.c
+viewers/video_player/video_audio.c
+viewers/video_player/video_pcm.c
+viewers/video_player/video_playback.c
+viewers/video_player/video_player.c
+viewers/video_player/hw_h264_wrap.c
+#endif

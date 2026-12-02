@@ -11,6 +11,8 @@
  ****************************************************************************/
 #include <stdio.h>
 #include <stdlib.h>
+#include "dir.h"
+#include "filesystem-native.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include "string-extra.h"
@@ -338,6 +340,10 @@ static int browser(void* param)
             {
                     strcpy(folder, last_folder);
             }
+            push_current_activity(ACTIVITY_FILEBROWSER);
+        break;
+        case GO_TO_VIDEOS:
+            strcpy(folder, "/Videos");
             push_current_activity(ACTIVITY_FILEBROWSER);
         break;
         case GO_TO_DBBROWSER:
@@ -734,6 +740,7 @@ static bool slides(int screen)
         case GO_TO_PLAYLIST_VIEWER:
         case GO_TO_ALBUM_COVERS_TRACKS:
         case GO_TO_ARCADE:
+        case GO_TO_VIDEOS:
             return true;
         default:
             return false;
@@ -993,6 +1000,9 @@ static const struct root_items items[] = {
     [GO_TO_IMAGES] = { images_scrn, NULL, NULL },
     [GO_TO_BOOKS] = { books_scrn, NULL, &text_viewer_menu },
     [GO_TO_ARCADE] = { arcade_scrn, NULL, NULL },
+#ifdef HAVE_HW_H264
+    [GO_TO_VIDEOS] = { browser, (void*)GO_TO_VIDEOS, NULL },
+#endif
     [GO_TO_PODCASTS] = { browser, (void*)GO_TO_PODCASTS, &tagcache_menu },
     [GO_TO_SPUN] = { playback_viewer_scrn, NULL, NULL },
     [GO_TO_MUSIC_QUIZ] = { plugins_browser_removed, NULL, NULL },
@@ -1058,6 +1068,10 @@ MENUITEM_RETURNVALUE(images_item, ID2P(LANG_IMAGES), GO_TO_IMAGES,
                         NULL, Icon_Font);
 MENUITEM_RETURNVALUE(books_item, ID2P(LANG_EBOOKS), GO_TO_BOOKS,
                         NULL, Icon_Font);
+#ifdef HAVE_HW_H264
+MENUITEM_RETURNVALUE(videos_item, "Videos", GO_TO_VIDEOS,
+                        item_callback, Icon_Plugin);
+#endif
 MENUITEM_RETURNVALUE(arcade_item, ID2P(LANG_ARCADE), GO_TO_ARCADE,
                         item_callback, Icon_Plugin);
 MENUITEM_RETURNVALUE(spun_item, ID2P(LANG_SPUN), GO_TO_SPUN,
@@ -1170,6 +1184,9 @@ static struct menu_table menu_table[] = {
     { "images", &images_item },
     { "books", &books_item },
     { "arcade", &arcade_item },
+#ifdef HAVE_HW_H264
+    { "videos", &videos_item },
+#endif
     { "spun", &spun_item },
     { "podcasts", &podcasts_item },
     { "playlists", &playlists },
@@ -1223,6 +1240,9 @@ static void root_menu_apply_canonical_order(void)
     static const struct menu_item_ex * const after_tagnavi[] = {
         &current_playlist, &playlists, &spun_item,
         &file_browser, &books_item, &documents_item, &images_item,
+#ifdef HAVE_HW_H264
+        &videos_item,
+#endif
         &arcade_item, &shortcut_menu,
         &menu_, &system_menu_,
     };
@@ -1349,6 +1369,9 @@ static const struct {
     { &documents_item,    { &books_item, &file_browser } },
     { &images_item,       { &documents_item, &books_item, &file_browser } },
     { &arcade_item,        { &images_item, &documents_item, &file_browser } },
+#ifdef HAVE_HW_H264
+    { &videos_item,        { &arcade_item, &images_item, &file_browser } },
+#endif
     { &random_album_item, { &db_browser, NULL } },
     { &db_search_item,    { &db_browser, NULL } },
     { &current_playlist,  { &playlists, NULL } },
@@ -1386,7 +1409,11 @@ static void root_menu_place(int idx, int home)
             break;
         }
     }
-    if (item == &arcade_item)
+    if (item == &arcade_item
+#ifdef HAVE_HW_H264
+        || item == &videos_item
+#endif
+        )
     {
         if (count < MAX_MENU_ITEMS)
         {
@@ -1900,6 +1927,14 @@ static int item_callback(int action,
                     !file_exists(path))
                     return ACTION_EXIT_MENUITEM;
             }
+#ifdef HAVE_HW_H264
+            else if (this_item == &videos_item)
+            {
+                /* On from the start, shown only while /Videos exists */
+                if (!dir_exists("/Videos"))
+                    return ACTION_EXIT_MENUITEM;
+            }
+#endif
             else if (this_item == &arcade_item)
             {
                 /* On from the start, and shown once the File Index has

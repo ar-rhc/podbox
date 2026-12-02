@@ -57,6 +57,8 @@
 #define FILE_ATTR_GAME     0x1d00
 /* The catalogue's On Repeat row, synthetic like the Moods row */
 #define FILE_ATTR_ON_REPEAT 0x1e00
+/* A video, played by the hardware H.264 decoder (iPod Classic 6G) */
+#define FILE_ATTR_VID 0x1f00
 #define FILE_ATTR_MASK  0xFF00 /* which bits tree.c uses for file types */
 
 /* The rows the browser invents rather than reads off the disk. They name an
