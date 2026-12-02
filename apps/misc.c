@@ -886,7 +886,7 @@ void check_bootfile(bool do_rolo)
                     if(gui_syncyesno_run(&message, NULL, NULL) == YESNO_YES)
                     {
                         audio_hard_stop();
-                        rolo_load(BOOTDIR "/" BOOTFILE);
+                        sys_reboot();   /* ROLO can fail: file too big */
                     }
                 }
             }

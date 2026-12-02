@@ -334,7 +334,9 @@ static bool restart_firmware(void)
     }
     audio_hard_stop();
     usb_enable(false);
-    rolo_load(BOOTDIR "/" BOOTFILE);
+    /* Not ROLO: it needs a free block as big as the firmware and fails with
+     * "file too big" when the player's RAM is busy. A reboot always works. */
+    sys_reboot();
     bg_task_resume();
     if (usb_inserted())
         usb_enable(true);

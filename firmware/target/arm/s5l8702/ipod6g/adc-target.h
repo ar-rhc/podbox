@@ -28,6 +28,7 @@ enum
     ADC_BATTERY = 0,
     ADC_USBDATA,
     ADC_ACCESSORY,
+    ADC_BATTEMP,            /* battery thermistor, for the live log */
     NUM_ADC_CHANNELS
 };
 

@@ -57,6 +57,15 @@ static const struct pmu_adc_channel adc_channels[] =
         .adcc3 = PCF5063X_ADCC3_ACCSW_EN,
         .bias_dly = MS_TO_TICKS(50),
     },
+
+    [ADC_BATTEMP] =
+    {
+        .name = "Battery temp",
+        .adcc1 = PCF5063X_ADCC1_MUX_BATTEMP
+               | PCF5063X_ADCC1_AVERAGE_4
+               | PCF5063X_ADCC1_RES_10BIT,
+        .adcc2 = PCF5063X_ADCC2_RATIO_BATTEMP,
+    },
 };
 
 const char *adc_name(int channel)

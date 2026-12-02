@@ -122,7 +122,11 @@
 
 int lcd_type; /* also needed in debug-s5l8702.c */
 static struct mutex lcd_mutex;
-static uint16_t lcd_dblbuf[LCD_HEIGHT][LCD_WIDTH] CACHEALIGN_ATTR;
+/* Two screens. lcd_blit_yuv alternates them so that it converts the next
+ * frame while the DMA still sends the last; the other callers use buffer 0.
+ * lcd_dma_buf_idx is the buffer last queued to the DMA. */
+static uint16_t lcd_dblbuf[2][LCD_HEIGHT * LCD_WIDTH] CACHEALIGN_ATTR;
+static int lcd_dma_buf_idx;
 static bool lcd_ispowered;
 
 /* TODO: there is no info about these specific drivers,
@@ -389,12 +393,13 @@ static void displaylcd_setup(int x, int y, int width, int height)
     }
 }
 
-static void displaylcd_dma(int pixels) ICODE_ATTR;
-static void displaylcd_dma(int pixels)
+static void displaylcd_dma(int buf_idx, int pixels) ICODE_ATTR;
+static void displaylcd_dma(int buf_idx, int pixels)
 {
+    lcd_dma_buf_idx = buf_idx;
     s5l_lcd_set_frame_mode();
     commit_dcache();
-    dmac_ch_queue(&lcd_dma_ch, lcd_dblbuf,
+    dmac_ch_queue(&lcd_dma_ch, lcd_dblbuf[buf_idx],
             (void*)S5L8702_DADDR_PERI_LCD_WR, pixels*2, NULL);
 }
 
@@ -465,7 +470,7 @@ void lcd_update_rect(int x, int y, int width, int height)
         videoout_mirror_rgb565(lcd_dblbuf[0], x, y, width,
                                       original_height, width);
 #endif
-        displaylcd_dma(pixels);
+        displaylcd_dma(0, pixels);
     }
     if (lock)
         mutex_unlock(&lcd_mutex);
@@ -502,7 +507,7 @@ bool lcd_slide_rect(int x, int y, int width, int height, int split,
 #if defined(HAVE_COMPOSITE_VIDEO_OUT) && !defined(BOOTLOADER)
         videoout_mirror_rgb565(lcd_dblbuf[0], x, y, width, height, width);
 #endif
-        displaylcd_dma(width * height);
+        displaylcd_dma(0, width * height);
     }
     mutex_unlock(&lcd_mutex);
     return sent;
@@ -513,6 +518,9 @@ extern void lcd_write_yuv420_lines(unsigned char const * const src[3],
                                    uint16_t* outbuf,
                                    int width,
                                    int stride);
+
+/* Blit timing, summed per call; the video player reads and clears them. */
+unsigned long lcd_dbg_wait_us, lcd_dbg_conv_us;
 
 /* Blit a YUV bitmap directly to the LCD */
 void lcd_blit_yuv(unsigned char * const src[3],
@@ -527,11 +535,7 @@ void lcd_blit_yuv(unsigned char * const src[3],
 
     width = (width + 1) & ~1;       /* ensure width is even */
 
-#if defined(HAVE_COMPOSITE_VIDEO_OUT) && !defined(BOOTLOADER)
-    int original_height = height;
-#endif
     int pixels = width * height;
-    uint16_t* out = lcd_dblbuf[0];
 #if defined(HAVE_COMPOSITE_VIDEO_OUT) && !defined(BOOTLOADER)
     bool videoout_yuv_mirrored = false;
 #endif
@@ -545,7 +549,12 @@ void lcd_blit_yuv(unsigned char * const src[3],
     mutex_lock(&lcd_mutex);
     if (lcd_ispowered)
     {
-        displaylcd_wait_dma();
+        /* Convert into the buffer the DMA is not reading, then wait. */
+        int buf_idx = lcd_dma_buf_idx ^ 1;
+        uint16_t *buf = lcd_dblbuf[buf_idx];
+        uint16_t *out = buf;
+        int lines = height >> 1;
+        unsigned long dbg_t0 = USEC_TIMER;
 
 #if defined(HAVE_COMPOSITE_VIDEO_OUT) && !defined(BOOTLOADER)
         /* MPEG playback already supplies planar YUV420. Send those planes
@@ -555,25 +564,28 @@ void lcd_blit_yuv(unsigned char * const src[3],
             x, y, width, height);
 #endif
 
-        displaylcd_setup(x, y, width, height);
-
-        height >>= 1;
-
-        do {
+        while (lines--) {
             lcd_write_yuv420_lines(yuv_src, out, width, stride);
             yuv_src[0] += stride << 1;
             yuv_src[1] += stride >> 1; /* Skip down one chroma line */
             yuv_src[2] += stride >> 1;
             out += width << 1;
-        } while (--height);
+        }
 
 #if defined(HAVE_COMPOSITE_VIDEO_OUT) && !defined(BOOTLOADER)
         if (!videoout_yuv_mirrored)
-            videoout_mirror_rgb565(lcd_dblbuf[0], x, y, width,
-                                          original_height, width);
+            videoout_mirror_rgb565(buf, x, y, width, height, width);
 #endif
 
-        displaylcd_dma(pixels);
+        unsigned long dbg_t1 = USEC_TIMER;
+        lcd_dbg_conv_us += dbg_t1 - dbg_t0;
+
+        /* The LCD must not change to command mode while a DMA is running. */
+        displaylcd_wait_dma();
+        lcd_dbg_wait_us += USEC_TIMER - dbg_t1;
+
+        displaylcd_setup(x, y, width, height);
+        displaylcd_dma(buf_idx, pixels);
     }
     mutex_unlock(&lcd_mutex);
 }
