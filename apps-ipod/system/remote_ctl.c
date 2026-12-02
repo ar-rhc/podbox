@@ -222,9 +222,14 @@ static void cmd_usbmode(char *arg)
         reply("err usbmode");
         return;
     }
-    global_settings.usb_mode = mode;
+    /* Disk is for this session only: the saved setting stays Charge, so a
+     * reboot always brings the serial link back. */
     usb_set_mode(mode);
-    settings_save();
+    if (mode == USB_MODE_CHARGE)
+    {
+        global_settings.usb_mode = mode;
+        settings_save();
+    }
     reply("usbmode ok");
     sleep(HZ / 2);
     usb_enable(false);          /* the computer sees the new mode */

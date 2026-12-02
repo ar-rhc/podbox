@@ -56,6 +56,7 @@
 #include "sound.h"
 #include "splash.h"
 #include "system.h"
+#include "thread.h"
 #include "video_audio.h"
 #include "video_pcm.h"
 #include "video_playback.h"
@@ -71,8 +72,12 @@
 #define VIDEO_MAX_FPS            30
 #define VIDEO_MAX_SAMPLES        400000u
 #define VIDEO_MAX_AUDIO_SAMPLES  600000u
-#define VIDEO_READ_BUFFER        (512u * 1024u)
-#define VIDEO_READAHEAD          (256u * 1024u)
+/* The file is read in windows by a background thread, so a slow disk read
+ * never stops the frames: two windows (one in use, one filling), then an
+ * aligned copy area for the sample handed to the decoder. */
+#define VIDEO_WINDOW             (128u * 1024u)
+#define VIDEO_READAHEAD          (256u * 1024u)   /* largest sample */
+#define VIDEO_READ_BUFFER        (2u * VIDEO_WINDOW + VIDEO_READAHEAD)
 #define VIDEO_OUTPUT_BUFFER      (LCD_WIDTH * LCD_HEIGHT * 3u / 2u)
 #define VIDEO_PCM_BUFFER         (256u * 1024u)
 #define VIDEO_OSD_SHOW_TICKS     (HZ * 4)
@@ -748,18 +753,25 @@ static void video_draw_overlay(uint8_t * const *planes, bool paused,
  * (system/live_log.h) every 30 frames. Times are the mean microseconds a
  * frame spent in each stage; late counts frames shown over 80 ms behind
  * their audio; pcm is the audio buffered, in samples. */
+extern unsigned long lcd_dbg_wait_us, lcd_dbg_conv_us;
 static unsigned long lg_refill, lg_read, lg_dec, lg_scale, lg_blit, lg_n, lg_late, lg_t0;
 
 static void video_live_flush(void)
 {
     if (lg_n && live_log_on())
         live_log("video frames=%lu wall_ms=%lu read_us=%lu decode_us=%lu "
-                 "scale_us=%lu blit_us=%lu late=%lu refills=%lu pcm=%lu cpu_hz=%ld",
+                 "scale_us=%lu blit_us=%lu lcd_wait_us=%lu lcd_conv_us=%lu busy_pct=%lu late=%lu "
+                 "refills=%lu pcm=%lu cpu_hz=%ld",
                  lg_n, (unsigned long)((current_tick - (long)lg_t0) * 1000 / HZ),
                  lg_read / lg_n, lg_dec / lg_n, lg_scale / lg_n,
-                 lg_blit / lg_n, lg_late, lg_refill,
+                 lg_blit / lg_n, lcd_dbg_wait_us / lg_n, lcd_dbg_conv_us / lg_n,
+                 /* work the CPU did (decode, copy, conversion) per wall time */
+                 (lg_dec + lg_scale + lcd_dbg_conv_us) / 10 /
+                 ((current_tick - (long)lg_t0) * 1000 / HZ + 1),
+                 lg_late, lg_refill,
                  (unsigned long)video_pcm_buffered_samples(), cpu_frequency);
     lg_read = lg_dec = lg_scale = lg_blit = lg_n = lg_late = lg_refill = 0;
+    lcd_dbg_wait_us = lcd_dbg_conv_us = 0;
     lg_t0 = current_tick;
 }
 
@@ -790,6 +802,33 @@ static void video_draw_frame(const uint8_t *y, const uint8_t *cb,
     draw_height &= ~1;
     x = ((LCD_WIDTH - draw_width) / 2) & ~1;
     y_pos = ((LCD_HEIGHT - draw_height) / 2) & ~1;
+
+    if (width == LCD_WIDTH && height == LCD_HEIGHT && !overlay_visible)
+    {
+        /* Native size and no overlay: copy the planes as they are (word
+         * copies) into the fast buffer, then blit from there. */
+        unsigned char *direct[3];
+        int row;
+        unsigned long lg_c = USEC_TIMER;
+
+        direct[0] = scaled;
+        direct[1] = scaled + LCD_WIDTH * LCD_HEIGHT;
+        direct[2] = direct[1] + LCD_WIDTH * LCD_HEIGHT / 4;
+        for (row = 0; row < LCD_HEIGHT; row++)
+            memcpy(direct[0] + row * LCD_WIDTH, y + row * stride, LCD_WIDTH);
+        for (row = 0; row < LCD_HEIGHT / 2; row++)
+        {
+            memcpy(direct[1] + row * (LCD_WIDTH / 2),
+                   cb + row * (stride / 2), LCD_WIDTH / 2);
+            memcpy(direct[2] + row * (LCD_WIDTH / 2),
+                   cr + row * (stride / 2), LCD_WIDTH / 2);
+        }
+        unsigned long lg_d = USEC_TIMER;
+        lcd_blit_yuv(direct, 0, 0, LCD_WIDTH, 0, 0, LCD_WIDTH, LCD_HEIGHT);
+        lg_scale += lg_d - lg_c;
+        lg_blit += USEC_TIMER - lg_d;
+        return;
+    }
 
     planes[0] = scaled;
     planes[1] = scaled + LCD_WIDTH * LCD_HEIGHT;
@@ -833,6 +872,50 @@ static void video_redraw_frame(struct vpu_h264 *decoder, uint8_t *scaled,
                      overlay_visible);
 }
 
+enum { VPF_IDLE, VPF_REQUESTED, VPF_BUSY, VPF_DONE };
+
+static struct
+{
+    volatile int state;
+    volatile bool quit;
+    volatile uint32_t off;      /* window start asked for */
+    volatile uint32_t len;      /* bytes read into buf */
+    uint8_t *buf;
+    int fd;
+} vpf;
+static long vpf_stack[1024];
+
+static void video_prefetch_thread(void)
+{
+    while (!vpf.quit)
+    {
+        unsigned long t0, t1;
+        ssize_t got = -1;
+
+        if (vpf.state != VPF_REQUESTED)
+        {
+            sleep(1);
+            continue;
+        }
+        vpf.state = VPF_BUSY;
+        t0 = USEC_TIMER;
+        if (lseek(vpf.fd, vpf.off, SEEK_SET) >= 0)
+            got = read(vpf.fd, vpf.buf, VIDEO_WINDOW);
+        t1 = USEC_TIMER;
+        live_log("refill off=%lu got=%ld ms=%lu", (unsigned long)vpf.off,
+                 (long)got, (t1 - t0) / 1000);
+        vpf.len = got > 0 ? (uint32_t)got : 0;
+        vpf.state = VPF_DONE;
+    }
+}
+
+static bool video_in_window(uint32_t start, uint32_t len,
+                            uint32_t offset, uint32_t size)
+{
+    return len && offset >= start &&
+           (uint64_t)offset + size <= (uint64_t)start + len;
+}
+
 int video_h264_play(const char *filepath, void *buffer, size_t buffer_size)
 {
     static struct mp4v_demux_res demux;
@@ -851,6 +934,11 @@ int video_h264_play(const char *filepath, void *buffer, size_t buffer_size)
     const uint8_t *sample_data;
     uint32_t ra_off = 0;
     uint32_t ra_len = 0;
+    uint8_t *win_cur = NULL;
+    uint8_t *copy_area = NULL;
+    int pf_fd = -1;
+    unsigned int pf_tid = 0;
+    bool pf_on = false;
     uint8_t *scale_buffer;
     void *audio_codec_workspace;
     void *pcm_buffer;
@@ -970,6 +1058,22 @@ int video_h264_play(const char *filepath, void *buffer, size_t buffer_size)
     video_fd = open(filepath, O_RDONLY);
     if (video_fd < 0)
         goto cleanup;
+    win_cur = read_buffer;
+    copy_area = read_buffer + 2 * VIDEO_WINDOW;
+    pf_fd = open(filepath, O_RDONLY);
+    if (pf_fd >= 0)
+    {
+        vpf.state = VPF_IDLE;
+        vpf.quit = false;
+        vpf.len = 0;
+        vpf.buf = read_buffer + VIDEO_WINDOW;
+        vpf.fd = pf_fd;
+        pf_tid = create_thread(video_prefetch_thread, vpf_stack,
+                               sizeof(vpf_stack), 0, "videoread"
+                               IF_PRIO(, PRIORITY_BACKGROUND)
+                               IF_COP(, CPU));
+        pf_on = pf_tid != 0;
+    }
 
     pcmbuf_fade(false, true);
     sound_set(SOUND_VOLUME, global_status.volume);
@@ -1122,27 +1226,93 @@ int video_h264_play(const char *filepath, void *buffer, size_t buffer_size)
             splash(HZ * 2, "Video sample read failed");
             goto cleanup;
         }
-        /* One long read serves the samples that follow it: a read per
-         * sample made the disk the slowest stage. */
-        if (!ra_len || offset < ra_off ||
-            (uint64_t)offset + size > (uint64_t)ra_off + ra_len)
+        /* A window serves the samples that follow it. The next one is read
+         * by the background thread while this one is in use. */
+        if (!video_in_window(ra_off, ra_len, offset, size))
         {
-            ssize_t got;
-            if (lseek(video_fd, offset, SEEK_SET) < 0 ||
-                (got = read(video_fd, read_buffer, VIDEO_READAHEAD))
-                    < (ssize_t)size)
+            bool have = false;
+
+            if (pf_on)
             {
-                splash(HZ * 2, "Video sample read failed");
-                goto cleanup;
+                /* Wait only for a read that holds this sample. */
+                if ((vpf.state == VPF_REQUESTED || vpf.state == VPF_BUSY) &&
+                    offset >= vpf.off && offset < vpf.off + VIDEO_WINDOW)
+                    while (vpf.state == VPF_REQUESTED ||
+                           vpf.state == VPF_BUSY)
+                        sleep(1);
+                if (vpf.state == VPF_DONE)
+                {
+                    if (video_in_window(vpf.off, vpf.len, offset, size))
+                    {
+                        uint8_t *t = vpf.buf;
+
+                        vpf.buf = win_cur;
+                        win_cur = t;
+                        ra_off = vpf.off;
+                        ra_len = vpf.len;
+                        have = true;
+                        lg_refill++;
+                    }
+                    vpf.state = VPF_IDLE;
+                }
             }
-            ra_off = offset;
-            ra_len = (uint32_t)got;
-            lg_refill++;
+            if (!have)
+            {
+                /* A seek, or a window that did not hold it: read it now. */
+                ssize_t got;
+                unsigned long rf_a = USEC_TIMER;
+
+                if (lseek(video_fd, offset, SEEK_SET) < 0)
+                    got = -1;
+                else if (size > VIDEO_WINDOW)
+                {
+                    got = read(video_fd, copy_area, size);
+                    ra_len = 0;
+                }
+                else
+                {
+                    got = read(video_fd, win_cur, VIDEO_WINDOW);
+                    ra_off = offset;
+                    ra_len = got > 0 ? (uint32_t)got : 0;
+                }
+                live_log("refill off=%lu got=%ld ms=%lu sync=1",
+                         (unsigned long)offset, (long)got,
+                         (USEC_TIMER - rf_a) / 1000);
+                if (got < (ssize_t)size)
+                {
+                    splash(HZ * 2, "Video sample read failed");
+                    goto cleanup;
+                }
+                lg_refill++;
+            }
         }
-        /* The decoder gets an aligned copy: the second half of the buffer. */
-        memcpy(read_buffer + VIDEO_READAHEAD,
-               read_buffer + (offset - ra_off), size);
-        sample_data = read_buffer + VIDEO_READAHEAD;
+        if (ra_len)
+        {
+            /* The decoder gets an aligned copy. */
+            memcpy(copy_area, win_cur + (offset - ra_off), size);
+            /* Past the middle of the window: ask for the next one, from the
+             * first sample that does not lie wholly inside this one. */
+            if (pf_on && vpf.state == VPF_IDLE && ra_len == VIDEO_WINDOW &&
+                offset - ra_off >= VIDEO_WINDOW / 2)
+            {
+                uint32_t end = ra_off + ra_len, o2, s2, j, next = 0;
+
+                for (j = sample + 1;
+                     j < demux.num_samples && j < sample + 600; j++)
+                    if (mp4v_get_sample_offset(&demux, j, &o2, &s2) == 0 &&
+                        (uint64_t)o2 + s2 > end)
+                    {
+                        next = o2;
+                        break;
+                    }
+                if (next > ra_off)
+                {
+                    vpf.off = next;
+                    vpf.state = VPF_REQUESTED;
+                }
+            }
+        }
+        sample_data = copy_area;
         unsigned long lg_c = USEC_TIMER;
         lg_read += lg_c - lg_r;
         if (!lg_t0) lg_t0 = current_tick;
@@ -1190,6 +1360,13 @@ int video_h264_play(const char *filepath, void *buffer, size_t buffer_size)
 
 cleanup:
     video_live_flush();
+    if (pf_on)
+    {
+        vpf.quit = true;
+        thread_wait(pf_tid);
+    }
+    if (pf_fd >= 0)
+        close(pf_fd);
     if (have_audio)
         video_audio_stop();
     if (video_fd >= 0)

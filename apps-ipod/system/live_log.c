@@ -16,6 +16,7 @@
 #include "thread.h"
 #include "powermgmt.h"
 #include "power.h"
+#include "adc.h"
 #include "system/live_log.h"
 
 #if defined(USB_ENABLE_SERIAL) && defined(HAVE_USBSTACK)
@@ -79,7 +80,7 @@ bool live_log_raw(const char *line, int len)
 
 void live_log(const char *fmt, ...)
 {
-    char line[160];
+    char line[256];
     va_list ap;
     int n;
 
@@ -105,8 +106,11 @@ static void heartbeat_thread(void)
     for (;;)
     {
         sleep(HZ * 2);
-        live_log("hb batt=%d charger=%d cpu_hz=%ld", battery_level(),
-                 charger_inserted() ? 1 : 0, cpu_frequency);
+        /* btemp_mv is the raw battery thermistor reading: use it as a trend,
+         * not as degrees. */
+        live_log("hb batt=%d charger=%d cpu_hz=%ld batt_mv=%d btemp_mv=%u",
+                 battery_level(), charger_inserted() ? 1 : 0, cpu_frequency,
+                 battery_voltage(), (unsigned)adc_read_millivolts(ADC_BATTEMP));
     }
 }
 

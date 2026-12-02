@@ -18,9 +18,19 @@ SIMDIR = os.path.join(ROOT, "build-sim-ipod6g")
 lines, lock, subs, proc, link = [], threading.Lock(), [], None, None
 
 
+LOGFILE = os.path.expanduser("~/Developer/ipod-move/live.log")
+
+
 def emit(text):
     with lock:
         lines.append(text)
+        try:                        # keep a file too, so the log can be read later
+            if os.path.exists(LOGFILE) and os.path.getsize(LOGFILE) > 2_000_000:
+                os.replace(LOGFILE, LOGFILE + ".old")
+            with open(LOGFILE, "a") as f:
+                f.write(time.strftime("%H:%M:%S ") + text + "\n")
+        except OSError:
+            pass
         del lines[:-5000]
         for q in subs:
             q.put(text)
