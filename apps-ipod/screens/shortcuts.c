@@ -1049,6 +1049,9 @@ int do_shortcut_menu(void *ignored)
                     string_to_cfg(sc->setting->cfg_name, sc->u.path, &theme_changed);
                     settings_save();
                     apply_new_setting(sc->setting);
+                    /* The press changes nothing on screen: say what was set */
+                    splashf(HZ * 2, "%s applied",
+                            sc->name[0] ? sc->name : sc->u.path);
                     break;
                 }
                 case SHORTCUT_SETTING:
