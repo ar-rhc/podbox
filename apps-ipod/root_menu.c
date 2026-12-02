@@ -12,7 +12,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "dir.h"
-#include "filesystem-native.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include "string-extra.h"
@@ -343,7 +342,7 @@ static int browser(void* param)
             push_current_activity(ACTIVITY_FILEBROWSER);
         break;
         case GO_TO_VIDEOS:
-            strcpy(folder, "/Videos");
+            strcpy(folder, "/Videos/"); /* trailing slash: open the folder, not select it */
             push_current_activity(ACTIVITY_FILEBROWSER);
         break;
         case GO_TO_DBBROWSER:

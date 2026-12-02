@@ -59,6 +59,7 @@
 #include "video_audio.h"
 #include "video_pcm.h"
 #include "video_playback.h"
+#include "system/live_log.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -71,6 +72,7 @@
 #define VIDEO_MAX_SAMPLES        400000u
 #define VIDEO_MAX_AUDIO_SAMPLES  600000u
 #define VIDEO_READ_BUFFER        (512u * 1024u)
+#define VIDEO_READAHEAD          (256u * 1024u)
 #define VIDEO_OUTPUT_BUFFER      (LCD_WIDTH * LCD_HEIGHT * 3u / 2u)
 #define VIDEO_PCM_BUFFER         (256u * 1024u)
 #define VIDEO_OSD_SHOW_TICKS     (HZ * 4)
@@ -742,6 +744,25 @@ static void video_draw_overlay(uint8_t * const *planes, bool paused,
                    volume, 255, 255, 255);
 }
 
+/* Per-stage cost of the frames since the last line, sent to the live log
+ * (system/live_log.h) every 30 frames. Times are the mean microseconds a
+ * frame spent in each stage; late counts frames shown over 80 ms behind
+ * their audio; pcm is the audio buffered, in samples. */
+static unsigned long lg_refill, lg_read, lg_dec, lg_scale, lg_blit, lg_n, lg_late, lg_t0;
+
+static void video_live_flush(void)
+{
+    if (lg_n && live_log_on())
+        live_log("video frames=%lu wall_ms=%lu read_us=%lu decode_us=%lu "
+                 "scale_us=%lu blit_us=%lu late=%lu refills=%lu pcm=%lu cpu_hz=%ld",
+                 lg_n, (unsigned long)((current_tick - (long)lg_t0) * 1000 / HZ),
+                 lg_read / lg_n, lg_dec / lg_n, lg_scale / lg_n,
+                 lg_blit / lg_n, lg_late, lg_refill,
+                 (unsigned long)video_pcm_buffered_samples(), cpu_frequency);
+    lg_read = lg_dec = lg_scale = lg_blit = lg_n = lg_late = lg_refill = 0;
+    lg_t0 = current_tick;
+}
+
 static void video_draw_frame(const uint8_t *y, const uint8_t *cb,
                              const uint8_t *cr, int width, int height,
                              int stride, uint8_t *scaled, bool paused,
@@ -773,6 +794,7 @@ static void video_draw_frame(const uint8_t *y, const uint8_t *cb,
     planes[0] = scaled;
     planes[1] = scaled + LCD_WIDTH * LCD_HEIGHT;
     planes[2] = planes[1] + LCD_WIDTH * LCD_HEIGHT / 4;
+    unsigned long lg_a = USEC_TIMER;
     memset(planes[0], 16, LCD_WIDTH * LCD_HEIGHT);
     memset(planes[1], 128, LCD_WIDTH * LCD_HEIGHT / 4);
     memset(planes[2], 128, LCD_WIDTH * LCD_HEIGHT / 4);
@@ -786,8 +808,11 @@ static void video_draw_frame(const uint8_t *y, const uint8_t *cb,
                       cr, stride / 2, width / 2, height / 2);
     video_draw_overlay(planes, paused, position_ms, duration_ms,
                        overlay_visible);
+    unsigned long lg_b = USEC_TIMER;
     lcd_blit_yuv(planes, 0, 0, LCD_WIDTH, 0, 0,
                  LCD_WIDTH, LCD_HEIGHT);
+    lg_scale += lg_b - lg_a;
+    lg_blit += USEC_TIMER - lg_b;
 }
 
 static void video_redraw_frame(struct vpu_h264 *decoder, uint8_t *scaled,
@@ -823,6 +848,9 @@ int video_h264_play(const char *filepath, void *buffer, size_t buffer_size)
     uint32_t *video_sync;
     uint8_t *decoder_buffer;
     uint8_t *read_buffer;
+    const uint8_t *sample_data;
+    uint32_t ra_off = 0;
+    uint32_t ra_len = 0;
     uint8_t *scale_buffer;
     void *audio_codec_workspace;
     void *pcm_buffer;
@@ -989,6 +1017,7 @@ int video_h264_play(const char *filepath, void *buffer, size_t buffer_size)
     lcd_update();
     backlight_on();
     backlight_set_timeout(0);
+    backlight_set_timeout_plugged(0);
     while (sample < demux.num_samples && action == VIDEO_INPUT_NONE)
     {
         uint32_t offset;
@@ -1086,16 +1115,43 @@ int video_h264_play(const char *filepath, void *buffer, size_t buffer_size)
             break;
         if (seek_requested)
             continue;
+        unsigned long lg_r = USEC_TIMER;
         if (mp4v_get_sample_offset(&demux, sample, &offset, &size) < 0 ||
-            size == 0 || size > VIDEO_READ_BUFFER ||
-            lseek(video_fd, offset, SEEK_SET) < 0 ||
-            read(video_fd, read_buffer, size) != (ssize_t)size)
+            size == 0 || size > VIDEO_READAHEAD)
         {
             splash(HZ * 2, "Video sample read failed");
             goto cleanup;
         }
+        /* One long read serves the samples that follow it: a read per
+         * sample made the disk the slowest stage. */
+        if (!ra_len || offset < ra_off ||
+            (uint64_t)offset + size > (uint64_t)ra_off + ra_len)
+        {
+            ssize_t got;
+            if (lseek(video_fd, offset, SEEK_SET) < 0 ||
+                (got = read(video_fd, read_buffer, VIDEO_READAHEAD))
+                    < (ssize_t)size)
+            {
+                splash(HZ * 2, "Video sample read failed");
+                goto cleanup;
+            }
+            ra_off = offset;
+            ra_len = (uint32_t)got;
+            lg_refill++;
+        }
+        /* The decoder gets an aligned copy: the second half of the buffer. */
+        memcpy(read_buffer + VIDEO_READAHEAD,
+               read_buffer + (offset - ra_off), size);
+        sample_data = read_buffer + VIDEO_READAHEAD;
+        unsigned long lg_c = USEC_TIMER;
+        lg_read += lg_c - lg_r;
+        if (!lg_t0) lg_t0 = current_tick;
         decoded = target_hw_h264_api.decode_sample(
-            decoder, read_buffer, size, demux.nalu_len_size);
+            decoder, sample_data, size, demux.nalu_len_size);
+        lg_dec += USEC_TIMER - lg_c;
+        lg_n++;
+        if (audio_master && video_pcm_get_clock_ms() > pts_ms + 80) lg_late++;
+        if (lg_n >= 30) video_live_flush();
         if (decoded < 0)
         {
             splash(HZ * 2, "VPU sample decode failed");
@@ -1133,6 +1189,7 @@ int video_h264_play(const char *filepath, void *buffer, size_t buffer_size)
         video_resume_save(filepath, last_sample, demux.num_samples);
 
 cleanup:
+    video_live_flush();
     if (have_audio)
         video_audio_stop();
     if (video_fd >= 0)
@@ -1141,6 +1198,7 @@ cleanup:
         video_dec_close(decoder);
     pcmbuf_fade(false, false);
     backlight_set_timeout(global_settings.backlight_timeout);
+    backlight_set_timeout_plugged(global_settings.backlight_timeout_plugged);
     lcd_set_foreground(LCD_BLACK);
     lcd_clear_display();
     lcd_update();
