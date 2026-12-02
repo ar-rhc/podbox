@@ -189,7 +189,7 @@ static union line_coding_buffer line_coding;
  */
 #define BUFFER_SIZE 4096
 #define TRANSIT_BUFFER_SIZE 256
-#define RECV_BUFFER_SIZE 32
+#define RECV_BUFFER_SIZE 512
 static unsigned char send_buffer[BUFFER_SIZE];
 static unsigned char transit_buffer[TRANSIT_BUFFER_SIZE]
     USB_DEVBSS_ATTR __attribute__((aligned(4)));
@@ -360,6 +360,14 @@ static void sendout(void)
     }
 }
 
+void (*usb_serial_rx_hook)(const unsigned char *data, int length);
+
+/* Room left in the send buffer; 0 while no host has the port open. */
+int usb_serial_free(void)
+{
+    return active ? BUFFER_SIZE - buffer_length - buffer_transitlength : 0;
+}
+
 void usb_serial_send(const unsigned char *data,int length)
 {
     int freestart, available_end_space, i;
@@ -406,12 +414,11 @@ void usb_serial_send(const unsigned char *data,int length)
 static void usb_serial_transfer_complete(int ep,int dir, int status, int length)
 {
     (void)ep;
-    (void)length;
 
     switch (dir) {
         case USB_DIR_OUT:
-            logf("serial: %s", receive_buffer);
-            /* Data received. TODO : Do something with it ? */
+            if (usb_serial_rx_hook && status == 0 && length > 0)
+                usb_serial_rx_hook(receive_buffer, length);
 
             /* Get the next bit */
             usb_drv_recv_nonblocking(EP_OUT, receive_buffer, RECV_BUFFER_SIZE);

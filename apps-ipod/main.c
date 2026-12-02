@@ -90,6 +90,7 @@
 #include "system/usb_log_file.h"
 #include "system/battery_log.h"
 #include "system/live_log.h"
+#include "system/remote_ctl.h"
 #include "system/debug_log.h"
 
 #include "audio/audio_thread.h"
@@ -820,6 +821,7 @@ static void init(void)
 #endif
     battery_log_init();
     live_log_init();
+    remote_ctl_init();
     accessory_supply_set(global_settings.accessory_supply);
 #ifdef HAVE_CODEC_SUPPLY_LEVEL
     codec_supply_set(global_settings.codec_supply_full);

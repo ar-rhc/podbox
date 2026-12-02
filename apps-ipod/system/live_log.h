@@ -21,4 +21,8 @@ bool live_log_on(void);
  * in front. Never blocks; a line that does not fit the send buffer is lost. */
 void live_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
+/* Sends a finished line (ending in a newline) as it is, waiting up to two
+ * seconds for room. False if it was not sent. For replies to commands. */
+bool live_log_raw(const char *line, int len);
+
 #endif

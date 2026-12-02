@@ -26,11 +26,25 @@ bool live_log_on(void)
     return usb_get_serial();
 }
 
-static void live_log_send(const char *line, int len)
+/* A line goes whole or not at all: the driver cuts a send that does not fit,
+ * and a cut line breaks the reader's framing. */
+static bool live_log_send(const char *line, int len, bool wait)
 {
-    int level = disable_irq_save();
-    usb_serial_send((const unsigned char *)line, len);
-    restore_irq(level);
+    long until = current_tick + HZ * 2;
+
+    for (;;)
+    {
+        int level = disable_irq_save();
+        bool fits = usb_serial_free() >= len;
+        if (fits)
+            usb_serial_send((const unsigned char *)line, len);
+        restore_irq(level);
+        if (fits)
+            return true;
+        if (!wait || !usb_get_serial() || TIME_AFTER(current_tick, until))
+            return false;
+        sleep(1);
+    }
 }
 #else
 /* A build without the serial driver prints to the host's console, which the
@@ -44,16 +58,24 @@ bool live_log_on(void)
 #endif
 }
 
-static void live_log_send(const char *line, int len)
+static bool live_log_send(const char *line, int len, bool wait)
 {
     (void)len;
+    (void)wait;
 #ifdef SIMULATOR
     debugf("%s", line);
+    return true;
 #else
     (void)line;
+    return false;
 #endif
 }
 #endif
+
+bool live_log_raw(const char *line, int len)
+{
+    return live_log_on() && live_log_send(line, len, true);
+}
 
 void live_log(const char *fmt, ...)
 {
@@ -73,7 +95,7 @@ void live_log(const char *fmt, ...)
         n = sizeof(line) - 2;
     line[n++] = '\n';
     line[n] = '\0';
-    live_log_send(line, n);
+    live_log_send(line, n, false);
 }
 
 static long heartbeat_stack[768];

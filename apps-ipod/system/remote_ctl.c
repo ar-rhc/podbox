@@ -1,0 +1,488 @@
+/***************************************************************************
+ * GNU General Public License (version 2+)
+ *
+ * See remote_ctl.h. Parts: the receive ring (filled by the USB interrupt),
+ * the replies, the commands, and the thread that reads a line and runs it.
+ ****************************************************************************/
+#include "config.h"
+
+#if defined(USB_ENABLE_SERIAL) && defined(HAVE_USBSTACK)
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "system.h"
+#include "kernel.h"
+#include "file.h"
+#include "button.h"
+#include "backlight.h"
+#include "powermgmt.h"
+#include "power.h"
+#include "audio.h"
+#include "lcd.h"
+#include "strlcpy.h"
+#include "usb.h"
+#include "settings/settings.h"
+#include "usbstack/usb_serial.h"
+#include "system/live_log.h"
+#include "system/remote_ctl.h"
+
+#define RING_SIZE   2048
+#define LINE_MAX    700
+#define IDLE_TICKS  (HZ * 10)       /* a copy that goes quiet is dropped */
+#define LIGHT_TICKS (HZ * 300)      /* the light stays on this long after a command */
+
+extern struct frame_buffer_t lcd_framebuffer_default;
+
+static uint8_t ring[RING_SIZE];
+static volatile unsigned ring_head, ring_tail;
+static char line[LINE_MAX];
+static char out[1100];
+static long remote_stack[1280];
+
+static int put_fd = -1;
+static char put_path[MAX_PATH];
+static char put_tmp[MAX_PATH + 8];
+static uint32_t put_size, put_got, put_crc;
+static long put_last;
+/* The disk takes a few hundred milliseconds a write: collect before writing */
+static uint8_t put_buf[32768];
+static uint32_t put_fill;
+static long last_command;
+
+/* ---- receive ---- */
+
+static void rx_hook(const unsigned char *data, int length)
+{
+    for (int i = 0; i < length; i++)
+    {
+        unsigned next = (ring_head + 1) % RING_SIZE;
+        if (next == ring_tail)
+            return;                 /* full: the sender waits for its ack */
+        ring[ring_head] = data[i];
+        ring_head = next;
+    }
+}
+
+/* ---- encoding ---- */
+
+static const char b64[] =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+static int b64_encode(const uint8_t *in, int n, char *dst)
+{
+    int o = 0;
+    for (int i = 0; i < n; i += 3)
+    {
+        uint32_t v = in[i] << 16;
+        if (i + 1 < n) v |= in[i + 1] << 8;
+        if (i + 2 < n) v |= in[i + 2];
+        dst[o++] = b64[v >> 18];
+        dst[o++] = b64[(v >> 12) & 63];
+        dst[o++] = i + 1 < n ? b64[(v >> 6) & 63] : '=';
+        dst[o++] = i + 2 < n ? b64[v & 63] : '=';
+    }
+    return o;
+}
+
+static int b64_decode(const char *in, uint8_t *dst, int max)
+{
+    uint32_t v = 0;
+    int bits = 0, o = 0;
+    for (; *in && *in != '='; in++)
+    {
+        const char *p = strchr(b64, *in);
+        if (!p)
+            return -1;
+        v = (v << 6) | (uint32_t)(p - b64);
+        bits += 6;
+        if (bits >= 8)
+        {
+            bits -= 8;
+            if (o >= max)
+                return -1;
+            dst[o++] = (v >> bits) & 0xff;
+        }
+    }
+    return o;
+}
+
+/* zlib's CRC-32, so the computer can check it with its own */
+static uint32_t crc_update(uint32_t crc, const uint8_t *p, int n)
+{
+    crc = ~crc;
+    while (n--)
+    {
+        crc ^= *p++;
+        for (int k = 0; k < 8; k++)
+            crc = (crc >> 1) ^ (0xEDB88320u & -(crc & 1));
+    }
+    return ~crc;
+}
+
+/* ---- replies ---- */
+
+static void reply(const char *fmt, ...)
+{
+    va_list ap;
+    int n;
+
+    out[0] = '>';
+    out[1] = ' ';
+    va_start(ap, fmt);
+    n = 2 + vsnprintf(out + 2, sizeof(out) - 4, fmt, ap);
+    va_end(ap);
+    out[n++] = '\n';
+    live_log_raw(out, n);
+}
+
+static bool send_data(const uint8_t *p, int n)
+{
+    out[0] = 'd';
+    out[1] = ' ';
+    int len = 2 + b64_encode(p, n, out + 2);
+    out[len++] = '\n';
+    return live_log_raw(out, len);
+}
+
+/* ---- commands ---- */
+
+static const struct { const char *name; int button; } keys[] = {
+    { "menu", BUTTON_MENU },       { "select", BUTTON_SELECT },
+    { "play", BUTTON_PLAY },       { "left", BUTTON_LEFT },
+    { "right", BUTTON_RIGHT },     { "up", BUTTON_SCROLL_BACK },
+    { "down", BUTTON_SCROLL_FWD },
+};
+
+static void cmd_key(char *arg)
+{
+    char *count = strchr(arg, ' ');
+    int times = 1;
+
+    if (count)
+        *count++ = '\0', times = atoi(count);
+    if (times < 1 || times > 50)
+        times = 1;
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+    {
+        if (strcmp(arg, keys[i].name))
+            continue;
+        backlight_on();
+        reset_poweroff_timer();
+        for (int n = 0; n < times; n++)
+        {
+            int b = keys[i].button;
+            if (b == BUTTON_SCROLL_BACK || b == BUTTON_SCROLL_FWD)
+                button_queue_post(b, 1 << 24);
+            else
+            {
+                button_queue_post(b, 0);
+                sleep(HZ / 20);
+                button_queue_post(b | BUTTON_REL, 0);
+            }
+            sleep(HZ / 20);
+        }
+        reply("key ok");
+        return;
+    }
+    reply("err key");
+}
+
+static void cmd_shot(void)
+{
+    const fb_data *fb = lcd_framebuffer_default.fb_ptr;
+    static uint8_t row[LCD_WIDTH * sizeof(fb_data)];
+    uint32_t crc = 0;
+
+    reply("shot %d %d rgb565", LCD_WIDTH, LCD_HEIGHT);
+    for (int y = 0; y < LCD_HEIGHT; y++)
+    {
+        memcpy(row, fb + (size_t)y * LCD_FBWIDTH, sizeof(row));
+        crc = crc_update(crc, row, sizeof(row));
+        if (!send_data(row, sizeof(row)))
+        {
+            reply("err shot");
+            return;
+        }
+    }
+    reply("end %08lx", (unsigned long)crc);
+}
+
+static void cmd_usbmode(char *arg)
+{
+    int mode;
+
+    if (!strcmp(arg, "charge"))
+        mode = USB_MODE_CHARGE;
+    else if (!strcmp(arg, "disk"))
+        mode = USB_MODE_MASS_STORAGE;
+    else
+    {
+        reply("err usbmode");
+        return;
+    }
+    global_settings.usb_mode = mode;
+    usb_set_mode(mode);
+    settings_save();
+    reply("usbmode ok");
+    sleep(HZ / 2);
+    usb_enable(false);          /* the computer sees the new mode */
+    sleep(HZ);
+    usb_enable(true);
+}
+
+static bool path_ok(const char *p)
+{
+    return p[0] == '/' && !strstr(p, "..") && strlen(p) < MAX_PATH - 1 &&
+           strncmp(p, "/iPod_Control", 13) != 0;
+}
+
+static bool put_flush(void)
+{
+    bool ok = !put_fill || write(put_fd, put_buf, put_fill) == (ssize_t)put_fill;
+    put_fill = 0;
+    return ok;
+}
+
+static void put_abort(void)
+{
+    put_fill = 0;
+    if (put_fd >= 0)
+    {
+        close(put_fd);
+        remove(put_tmp);
+        put_fd = -1;
+    }
+}
+
+static void cmd_put(char *arg)
+{
+    char *size = strrchr(arg, ' ');
+
+    put_abort();
+    if (!size)
+    {
+        reply("err put");
+        return;
+    }
+    *size++ = '\0';
+    if (!path_ok(arg))
+    {
+        reply("err path");
+        return;
+    }
+    strlcpy(put_path, arg, sizeof(put_path));
+    snprintf(put_tmp, sizeof(put_tmp), "%s.part", put_path);
+    put_fd = open(put_tmp, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (put_fd < 0)
+    {
+        reply("err open");
+        return;
+    }
+    put_size = strtoul(size, NULL, 10);
+    put_got = put_crc = 0;
+    put_fill = 0;
+    put_last = current_tick;
+    reply("put ok");
+}
+
+static void cmd_data(char *arg)
+{
+    static uint8_t buf[520];
+    int n;
+
+    if (put_fd < 0)
+    {
+        reply("err nodata");
+        return;
+    }
+    n = b64_decode(arg, buf, sizeof(buf));
+    if (n >= 0 && put_fill + n > sizeof(put_buf) && !put_flush())
+        n = -1;
+    if (n < 0)
+    {
+        put_abort();
+        reply("err write");
+        return;
+    }
+    memcpy(put_buf + put_fill, buf, n);
+    put_fill += n;
+    put_crc = crc_update(put_crc, buf, n);
+    put_got += n;
+    put_last = current_tick;
+    reply("a %lu", (unsigned long)put_got);
+}
+
+static void cmd_end(char *arg)
+{
+    char prev[MAX_PATH + 8];
+    size_t len = strlen(put_path);
+
+    if (put_fd < 0)
+    {
+        reply("err noput");
+        return;
+    }
+    if (!put_flush())
+        put_got = 0;
+    close(put_fd);
+    put_fd = -1;
+    if (put_got != put_size || strtoul(arg, NULL, 16) != put_crc)
+    {
+        remove(put_tmp);
+        reply("err crc got=%lu crc=%08lx", (unsigned long)put_got,
+              (unsigned long)put_crc);
+        return;
+    }
+    /* A firmware keeps its predecessor, in case the new one will not start */
+    if (len >= 12 && !strcmp(put_path + len - 12, "rockbox.ipod"))
+    {
+        snprintf(prev, sizeof(prev), "%s.prev", put_path);
+        remove(prev);
+        rename(put_path, prev);
+    }
+    else
+        remove(put_path);
+    if (rename(put_tmp, put_path) < 0)
+    {
+        reply("err rename");
+        return;
+    }
+    reply("end ok %lu", (unsigned long)put_got);
+}
+
+static void cmd_get(char *arg)
+{
+    static uint8_t buf[384];
+    uint32_t crc = 0;
+    off_t size;
+    int fd, n;
+
+    if (!path_ok(arg) || (fd = open(arg, O_RDONLY)) < 0)
+    {
+        reply("err open");
+        return;
+    }
+    size = ffilesize(fd);
+    reply("get %ld", (long)size);
+    while ((n = read(fd, buf, sizeof(buf))) > 0)
+    {
+        crc = crc_update(crc, buf, n);
+        if (!send_data(buf, n))
+        {
+            close(fd);
+            reply("err get");
+            return;
+        }
+    }
+    close(fd);
+    reply("end %08lx", (unsigned long)crc);
+}
+
+static void run_line(char *l)
+{
+    char *arg = strchr(l, ' ');
+
+    last_command = current_tick;
+    backlight_on();
+
+    if (arg)
+        *arg++ = '\0';
+    else
+        arg = l + strlen(l);
+
+    if (!strcmp(l, "d"))
+        cmd_data(arg);
+    else if (!strcmp(l, "end"))
+        cmd_end(arg);
+    else if (!strcmp(l, "ping"))
+        reply("pong");
+    else if (!strcmp(l, "status"))
+        reply("status batt=%d charger=%d usb_mode=%d audio=%d up_ms=%lu",
+              battery_level(), charger_inserted() ? 1 : 0,
+              global_settings.usb_mode, audio_status(),
+              (unsigned long)(current_tick * 1000 / HZ));
+    else if (!strcmp(l, "key"))
+        cmd_key(arg);
+    else if (!strcmp(l, "shot"))
+        cmd_shot();
+    else if (!strcmp(l, "usbmode"))
+        cmd_usbmode(arg);
+    else if (!strcmp(l, "reboot"))
+    {
+        reply("reboot ok");
+        sleep(HZ / 2);
+        sys_reboot();
+    }
+    else if (!strcmp(l, "put"))
+        cmd_put(arg);
+    else if (!strcmp(l, "get"))
+        cmd_get(arg);
+    else
+        reply("err unknown");
+}
+
+static void remote_thread(void)
+{
+    unsigned used = 0;
+    long last_light = 0;
+
+    for (;;)
+    {
+        if (!live_log_on())
+        {
+            put_abort();
+            ring_tail = ring_head;
+            used = 0;
+            sleep(HZ);
+            continue;
+        }
+        if (ring_tail == ring_head)
+        {
+            /* Whoever is steering the player is watching its screen */
+            if (last_command &&
+                !TIME_AFTER(current_tick, last_command + LIGHT_TICKS) &&
+                TIME_AFTER(current_tick, last_light + HZ * 2))
+            {
+                backlight_on();
+                last_light = current_tick;
+            }
+            if (put_fd >= 0 && TIME_AFTER(current_tick, put_last + IDLE_TICKS))
+                put_abort();
+            sleep(1);
+            continue;
+        }
+        char c = ring[ring_tail];
+        ring_tail = (ring_tail + 1) % RING_SIZE;
+        if (c == '\r')
+            continue;
+        if (c != '\n')
+        {
+            if (used < LINE_MAX - 1)
+                line[used++] = c;
+            else
+                used = LINE_MAX;     /* too long: dropped at its newline */
+            continue;
+        }
+        if (used < LINE_MAX)
+        {
+            line[used] = '\0';
+            if (used)
+                run_line(line);
+        }
+        used = 0;
+    }
+}
+
+void remote_ctl_init(void)
+{
+    usb_serial_rx_hook = rx_hook;
+    create_thread(remote_thread, remote_stack, sizeof(remote_stack), 0,
+                  "remote" IF_PRIO(, PRIORITY_BACKGROUND) IF_COP(, CPU));
+}
+
+#else
+#include "system/remote_ctl.h"
+void remote_ctl_init(void) {}
+#endif

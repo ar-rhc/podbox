@@ -24,6 +24,12 @@
 
 void usb_serial_send(const unsigned char *data, int length);
 
+/* Called, from the USB interrupt, with each block the host sends. */
+extern void (*usb_serial_rx_hook)(const unsigned char *data, int length);
+
+/* Bytes the send buffer has room for. */
+int usb_serial_free(void);
+
 extern struct usb_class_driver usb_cdrv_serial;
 
 #endif
