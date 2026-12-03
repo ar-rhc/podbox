@@ -467,6 +467,82 @@ static void cmd_transport(const char *cmd, const char *arg)
     reply("ok");
 }
 
+/* ---- settings: setting <name> | set <name> <value> | settings ---- */
+
+/* Only these may be read or changed here. A setting that would cut this link
+ * (USB Mode, USB Serial Log) is left out on purpose; usbmode has its own
+ * command. reboot: it takes effect at the next start. */
+static const struct { const char *name; bool reboot; } switchable[] = {
+    { "usb-dac", true },            /* the USB Sound Card row */
+    { "feature videos", false },
+    { "feature arcade", false },
+};
+
+static int switchable_index(const char *name)
+{
+    for (unsigned i = 0; i < sizeof(switchable) / sizeof(switchable[0]); i++)
+        if (!strcmp(name, switchable[i].name))
+            return i;
+    return -1;
+}
+
+static void setting_reply(const char *verb, int i)
+{
+    const struct settings_list *st = find_setting_by_cfgname(switchable[i].name);
+    char value[24];
+
+    if (!st)
+    {
+        reply("err no setting");
+        return;
+    }
+    cfg_to_string(st, value, sizeof(value));
+    reply("%s %s = %s%s", verb, switchable[i].name, value,
+          switchable[i].reboot ? " (reboot to apply)" : "");
+}
+
+static void cmd_settings(void)
+{
+    for (unsigned i = 0; i < sizeof(switchable) / sizeof(switchable[0]); i++)
+        setting_reply("setting", i);
+    reply("end");
+}
+
+/* The name may hold a space ("feature videos"): the value is the last word. */
+static void cmd_setting(bool write, char *arg)
+{
+    char *value = NULL;
+    bool theme = false;
+    int i;
+
+    if (write)
+    {
+        value = strrchr(arg, ' ');
+        if (!value)
+        {
+            reply("err usage: set <name> <value>");
+            return;
+        }
+        *value++ = '\0';
+    }
+    i = switchable_index(arg);
+    if (i < 0)
+    {
+        reply("err not switchable (see: settings)");
+        return;
+    }
+    if (write)
+    {
+        if (!string_to_cfg(arg, value, &theme))
+        {
+            reply("err bad value");
+            return;
+        }
+        settings_save();
+    }
+    setting_reply(write ? "set" : "setting", i);
+}
+
 static void run_line(char *l)
 {
     char *arg = strchr(l, ' ');
@@ -495,6 +571,12 @@ static void run_line(char *l)
     else if (!strcmp(l, "play") || !strcmp(l, "pause") || !strcmp(l, "toggle")
              || !strcmp(l, "next") || !strcmp(l, "prev") || !strcmp(l, "vol"))
         cmd_transport(l, arg);
+    else if (!strcmp(l, "settings"))
+        cmd_settings();
+    else if (!strcmp(l, "setting"))
+        cmd_setting(false, arg);
+    else if (!strcmp(l, "set"))
+        cmd_setting(true, arg);
     else if (!strcmp(l, "key"))
         cmd_key(arg);
     else if (!strcmp(l, "shot"))

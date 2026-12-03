@@ -2,6 +2,7 @@
 """Control the player over its USB serial link (USB Serial Log on).
 
   podctl.py ping | status | reboot
+  podctl.py settings | setting <name> | set <name> <value>
   podctl.py now | play | pause | toggle | next | prev | vol <steps>
   podctl.py key menu [n]            press a key: menu select play left right up down
   podctl.py keys "select down down select"
@@ -37,6 +38,20 @@ def main(a, link=None):
     c = a[0]
     if c in ("ping", "status", "reboot", "now", "play", "pause", "toggle", "next", "prev"):
         print(link.cmd(c))
+    elif c == "settings":
+        print(link.cmd("settings"))
+        while True:
+            try:
+                l = link.replies.get(timeout=1)
+            except queue.Empty:
+                break
+            print(l)
+            if l == "end":
+                break
+    elif c == "setting":
+        print(link.cmd("setting " + " ".join(a[1:])))
+    elif c == "set":
+        print(link.cmd("set " + " ".join(a[1:])))
     elif c == "vol":
         print(link.cmd("vol " + (a[1] if len(a) > 1 else "0")))
     elif c == "key":
