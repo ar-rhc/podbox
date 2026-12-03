@@ -1215,7 +1215,7 @@ MAKE_MENU(root_browse_menu, "Browse", 0, Icon_NOICON,
           &album_covers_item, &artist_portraits_item, &playlists,
           &file_browser);
 MAKE_MENU(root_more_menu, "More", 0, Icon_NOICON,
-          &books_item, &arcade_item, &spun_item, &shortcut_menu);
+          &books_item, &arcade_item, &spun_item);
 
 struct menu_item_ex root_menu_;
 static struct menu_callback_with_desc root_menu_desc = {
@@ -1289,6 +1289,7 @@ static void root_menu_set_count(unsigned count)
 static void root_menu_apply_canonical_order(void)
 {
     static const struct menu_item_ex * const before_tagnavi[] = {
+        &shortcut_menu,         /* first: the USB Mode and Reboot shortcuts live here */
         &wps_item, &continue_reading,
         &browse_item, &db_browser, &album_covers_item, &artist_portraits_item,
         &random_album_item,
@@ -1299,7 +1300,7 @@ static void root_menu_apply_canonical_order(void)
 #ifdef HAVE_HW_H264
         &videos_item,
 #endif
-        &more_item, &arcade_item, &shortcut_menu,
+        &more_item, &arcade_item,
         &menu_, &system_menu_,
     };
     struct menu_item_ex *reordered[MAX_MENU_ITEMS];
@@ -1937,8 +1938,7 @@ void root_menu_set_default(void* setting, void* defaultval)
             || menu_table[i].item == &file_browser
             || menu_table[i].item == &books_item
             || menu_table[i].item == &arcade_item
-            || menu_table[i].item == &spun_item
-            || menu_table[i].item == &shortcut_menu)
+            || menu_table[i].item == &spun_item)
             continue;
         root_menu__[out++] = (struct menu_item_ex *)menu_table[i].item;
     }
