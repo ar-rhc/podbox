@@ -127,7 +127,7 @@ async function pick(x){
   const t=L.type;
   const x1=await (await fetch('/api/lib/select?type='+t+'&index='+x.index,{method:'POST',headers:H})).json();
   $('status').textContent=x1.reply==='ok'?'':x1.reply;
-  if(t==1||t==5){$('list').innerHTML='';$('path').textContent='Playing: '+x.name;$('more').style.display='none';setTimeout(now,800);return}
+  if(t==5){$('list').innerHTML='';$('path').textContent='Playing: '+x.name;$('more').style.display='none';setTimeout(now,800);return}
   $('path').textContent=($('path').textContent?$('path').textContent+' > ':'')+x.name;
   L={type:t==2?3:5,first:0,root:L.root};$('list').innerHTML='';load();
 }
@@ -160,7 +160,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not (t.isdigit() and f.isdigit() and n.isdigit()):
                 return self.send_error(400)
             rows = []
-            for l in pod("lib", "name", t, f, n).splitlines():
+            m = re.match(r"lib count \d+ (\d+)", pod("lib", "count", t))
+            total = int(m[1]) if m else 0
+            n = str(max(0, min(int(n), total - int(f))))
+            for l in (pod("lib", "name", t, f, n).splitlines() if n != "0" else []):
                 m = re.match(r"lib (\d+)\t(.*)$", l)
                 if m:
                     rows.append(dict(index=int(m[1]), name=m[2]))
