@@ -10064,15 +10064,15 @@
   user: core
   <source>
     *: none
-    quickscreen: "Set as Left Quickscreen Item"
+    quickscreen: "Set as Top Left Quickscreen Item"
   </source>
   <dest>
     *: none
-    quickscreen: "Set as Left Quickscreen Item"
+    quickscreen: "Set as Top Left Quickscreen Item"
   </dest>
   <voice>
     *: none
-    quickscreen: "Set as Left Quickscreen Item"
+    quickscreen: "Set as Top Left Quickscreen Item"
   </voice>
 </phrase>
 <phrase>
@@ -10081,15 +10081,15 @@
   user: core
   <source>
     *: none
-    quickscreen: "Set as Right Quickscreen Item"
+    quickscreen: "Set as Bottom Left Quickscreen Item"
   </source>
   <dest>
     *: none
-    quickscreen: "Set as Right Quickscreen Item"
+    quickscreen: "Set as Bottom Left Quickscreen Item"
   </dest>
   <voice>
     *: none
-    quickscreen: "Set as Right Quickscreen Item"
+    quickscreen: "Set as Bottom Left Quickscreen Item"
   </voice>
 </phrase>
 <phrase>
@@ -10098,15 +10098,15 @@
   user: core
   <source>
     *: none
-    quickscreen: "Set as Bottom Quickscreen Item"
+    quickscreen: "Set as Bottom Right Quickscreen Item"
   </source>
   <dest>
     *: none
-    quickscreen: "Set as Bottom Quickscreen Item"
+    quickscreen: "Set as Bottom Right Quickscreen Item"
   </dest>
   <voice>
     *: none
-    quickscreen: "Set as Bottom Quickscreen Item"
+    quickscreen: "Set as Bottom Right Quickscreen Item"
   </voice>
 </phrase>
 <phrase>
@@ -10603,15 +10603,83 @@
   user: core
   <source>
     *: none
-    quickscreen: "Set as Top Quickscreen Item"
+    quickscreen: "Set as Top Right Quickscreen Item"
   </source>
   <dest>
     *: none
-    quickscreen: "Set as Top Quickscreen Item"
+    quickscreen: "Set as Top Right Quickscreen Item"
   </dest>
   <voice>
     *: none
-    quickscreen: "Set as Top Quickscreen Item"
+    quickscreen: "Set as Top Right Quickscreen Item"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TOP_QS_ITEM_P2
+  desc: used for the submenu name for the quickscreen items
+  user: core
+  <source>
+    *: none
+    quickscreen: "Set as Top Right Quickscreen Item, Page 2"
+  </source>
+  <dest>
+    *: none
+    quickscreen: "Set as Top Right Quickscreen Item, Page 2"
+  </dest>
+  <voice>
+    *: none
+    quickscreen: "Set as Top Right Quickscreen Item, Page 2"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_LEFT_QS_ITEM_P2
+  desc: used for the submenu name for the quickscreen items
+  user: core
+  <source>
+    *: none
+    quickscreen: "Set as Top Left Quickscreen Item, Page 2"
+  </source>
+  <dest>
+    *: none
+    quickscreen: "Set as Top Left Quickscreen Item, Page 2"
+  </dest>
+  <voice>
+    *: none
+    quickscreen: "Set as Top Left Quickscreen Item, Page 2"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BOTTOM_QS_ITEM_P2
+  desc: used for the submenu name for the quickscreen items
+  user: core
+  <source>
+    *: none
+    quickscreen: "Set as Bottom Right Quickscreen Item, Page 2"
+  </source>
+  <dest>
+    *: none
+    quickscreen: "Set as Bottom Right Quickscreen Item, Page 2"
+  </dest>
+  <voice>
+    *: none
+    quickscreen: "Set as Bottom Right Quickscreen Item, Page 2"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_RIGHT_QS_ITEM_P2
+  desc: used for the submenu name for the quickscreen items
+  user: core
+  <source>
+    *: none
+    quickscreen: "Set as Bottom Left Quickscreen Item, Page 2"
+  </source>
+  <dest>
+    *: none
+    quickscreen: "Set as Bottom Left Quickscreen Item, Page 2"
+  </dest>
+  <voice>
+    *: none
+    quickscreen: "Set as Bottom Left Quickscreen Item, Page 2"
   </voice>
 </phrase>
 <phrase>

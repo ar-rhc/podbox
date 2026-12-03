@@ -601,6 +601,8 @@ Shadow Colour only while there is a shadow to colour.
 | Setting | What it does | Default | |
 |---|---|---|---|
 | Quick Screen | Whether a long press opens the quick screen or the shortcuts menu. | On |  |
+
+The Quick Screen holds eight settings on two pages. Left and Right turn the page and the wheel sets the volume. Select enters grid mode: the wheel picks a box, Left and Right change it (hold to speed up), and Select or Menu go back. Hold Select in grid mode to move the picked box with the wheel, Select to drop it and Menu to cancel. Menu leaves the Quick Screen and Play goes to Now Playing; hold Select outside grid mode to open Shortcuts. A setting's context menu offers Set as ... Quickscreen Item for each box on both pages.
 | Volume Adjustment Mode | Direct moves the volume in fixed decibel steps. Perceptual divides the range into steps that sound evenly spaced, which suits the bottom of the scale where a decibel is a large change. | Direct | **Adv** |
 | Number of Volume Steps | How many steps Perceptual mode divides the range into. More steps mean finer control and more presses to cross the range. Used only in Perceptual mode. | 50 | **Adv** |
 | Show Debug Menu | Reveals the debug screens under System. They read hardware and internal state; nothing there is needed in normal use. | No | **Adv** |

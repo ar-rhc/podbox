@@ -2416,7 +2416,7 @@ const struct settings_list settings[] = {
 
 
    CUSTOM_SETTING(0, qs_items[QUICKSCREEN_TOP], LANG_TOP_QS_ITEM,
-                  NULL, "qs top",
+                  &global_settings.brightness, "qs top",
                   qs_load_from_cfg, qs_write_to_cfg,
                   qs_is_changed, qs_set_default),
    CUSTOM_SETTING(0, qs_items[QUICKSCREEN_LEFT], LANG_LEFT_QS_ITEM,
@@ -2428,8 +2428,25 @@ const struct settings_list settings[] = {
                   qs_load_from_cfg, qs_write_to_cfg,
                   qs_is_changed, qs_set_default),
    CUSTOM_SETTING(0, qs_items[QUICKSCREEN_BOTTOM], LANG_BOTTOM_QS_ITEM,
-                  NULL, "qs bottom",
+                  &global_settings.usb_mode, "qs bottom",
                   qs_load_from_cfg, qs_write_to_cfg,
+                  qs_is_changed, qs_set_default),
+   /* Page 2: the same four positions, in the same order */
+   CUSTOM_SETTING(0, qs_items[QUICKSCREEN_ITEM_COUNT + QUICKSCREEN_TOP],
+                  LANG_TOP_QS_ITEM_P2, &global_settings.backlight_timeout,
+                  "qs top 2", qs_load_from_cfg, qs_write_to_cfg,
+                  qs_is_changed, qs_set_default),
+   CUSTOM_SETTING(0, qs_items[QUICKSCREEN_ITEM_COUNT + QUICKSCREEN_LEFT],
+                  LANG_LEFT_QS_ITEM_P2, &global_settings.sleeptimer_duration,
+                  "qs left 2", qs_load_from_cfg, qs_write_to_cfg,
+                  qs_is_changed, qs_set_default),
+   CUSTOM_SETTING(0, qs_items[QUICKSCREEN_ITEM_COUNT + QUICKSCREEN_RIGHT],
+                  LANG_RIGHT_QS_ITEM_P2, &global_settings.crossfade,
+                  "qs right 2", qs_load_from_cfg, qs_write_to_cfg,
+                  qs_is_changed, qs_set_default),
+   CUSTOM_SETTING(0, qs_items[QUICKSCREEN_ITEM_COUNT + QUICKSCREEN_BOTTOM],
+                  LANG_BOTTOM_QS_ITEM_P2, &global_settings.eq_enabled,
+                  "qs bottom 2", qs_load_from_cfg, qs_write_to_cfg,
                   qs_is_changed, qs_set_default),
    /* What the long press opens. Named for the thing being chosen rather than
       the override, so the two options read as alternatives; the cfg name and

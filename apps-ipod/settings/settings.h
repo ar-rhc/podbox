@@ -584,7 +584,7 @@ struct user_settings
     int  unplug_mode; /* pause on headphone unplug */
     bool unplug_autoresume; /* disable auto-resume if no phones */
 
-    const struct settings_list *qs_items[QUICKSCREEN_ITEM_COUNT];
+    const struct settings_list *qs_items[QUICKSCREEN_SLOTS];
 
     int timeformat;    /* time format: 0=24 hour clock, 1=12 hour clock */
 

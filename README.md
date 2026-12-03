@@ -646,6 +646,10 @@ of settings you've changed, and an explanation of every setting**
   - `Settings > Search` (scroll up from the top of Settings)
 - Hide the settings most people never change
   - `Settings > Settings Mode`: `Standard` or `Everything`
+- A two-page Quick Screen (eight settings, boxes you can move)
+  - Left and Right turn the page and the wheel sets the volume. Select enters grid mode: the wheel picks a box,
+    Left and Right change it (hold to speed up), hold Select to move a box, Select or Menu go back. Play opens Now Playing.
+    A footer shows the volume, USB mode and battery in the Scrim theme.
 - See every setting you have changed in one list
   - `Settings > Changed Settings`
 - Read what a setting does
