@@ -1279,8 +1279,39 @@ MAKE_MENU(library_menu, ID2P(LANG_LIBRARY), 0, Icon_Playlist,
 
 /* Features: one switch per optional feature. Each is checked where the
  * feature's root row is built (root_menu.c, item_callback). */
-MENUITEM_SETTING(feature_videos_item, &global_settings.feature_videos, NULL);
-MENUITEM_SETTING(feature_arcade_item, &global_settings.feature_arcade, NULL);
+/* A row that flips its switch on Select, with no On/Off list to open. */
+static char *feature_row_text(int selected_item, void *data,
+                              char *buffer, size_t buffer_len)
+{
+    bool *flag = data;
+
+    (void)selected_item;
+    snprintf(buffer, buffer_len, "%s: %s",
+             str(flag == &global_settings.feature_videos ? LANG_VIDEOS
+                                                         : LANG_ARCADE),
+             str(*flag ? LANG_ON : LANG_OFF));
+    return buffer;
+}
+
+static int feature_flip(void *param)
+{
+    bool *flag = param;
+
+    *flag = !*flag;
+    settings_save();
+    return 0;
+}
+
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(feature_videos_item, 0, feature_flip,
+                                  &global_settings.feature_videos,
+                                  feature_row_text, NULL,
+                                  &global_settings.feature_videos,
+                                  NULL, Icon_NOICON);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(feature_arcade_item, 0, feature_flip,
+                                  &global_settings.feature_arcade,
+                                  feature_row_text, NULL,
+                                  &global_settings.feature_arcade,
+                                  NULL, Icon_NOICON);
 MAKE_MENU(features_menu, ID2P(LANG_FEATURES), 0, Icon_NOICON,
           &feature_videos_item, &feature_arcade_item);
 
