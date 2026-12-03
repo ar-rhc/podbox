@@ -1686,6 +1686,24 @@ Shows or hides the Arcade row in the main menu, and in More where it sits.
 Select flips it. On by default; the row also stays hidden until the File Index
 has found a game.
 
+[feature pomodoro]
+Shows or hides the Pomodoro timer row in More. Select flips it. Off by default.
+
+[pomodoro focus]
+How long a focus period lasts. The wheel changes it on the Pomodoro screen before a period starts.
+
+[pomodoro short break]
+How long the break after a focus period lasts.
+
+[pomodoro long break]
+How long the break lasts after every fourth focus period.
+
+[pomodoro chime]
+What sounds when a period ends: the player's built-in buzzer, the headphones, both, or nothing.
+
+[pomodoro volume]
+How loud the chime is in the headphones, from 1 to 5. The buzzer has one volume.
+
 [debug log usb]
 Writes every USB connection step to usb.log in the .rockbox/logs folder,
 without the USB Log debug screen open, and every message a dock or car

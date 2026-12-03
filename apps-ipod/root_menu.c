@@ -45,6 +45,7 @@
 #include "screens/browse/browser.h"
 #include "screens/browse/browser_db.h"
 #include "screens/browse/ebook_shelf.h"
+#include "screens/pomodoro.h"
 #include "games/arcade/shelf.h"
 #ifdef HAVE_HW_H264
 #include "viewers/video_player/video_gallery.h"
@@ -960,6 +961,12 @@ static int videos_scrn(void* param)
 }
 #endif
 
+static int pomodoro_scrn(void* param)
+{
+    (void)param;
+    return pomodoro_run();
+}
+
 static int arcade_scrn(void* param)
 {
     (void)param;
@@ -1047,6 +1054,7 @@ static const struct root_items items[] = {
 #endif
     [GO_TO_PODCASTS] = { browser, (void*)GO_TO_PODCASTS, &tagcache_menu },
     [GO_TO_SPUN] = { playback_viewer_scrn, NULL, NULL },
+    [GO_TO_POMODORO] = { pomodoro_scrn, NULL, NULL },
     [GO_TO_MUSIC_QUIZ] = { plugins_browser_removed, NULL, NULL },
     [GO_TO_LISTEN_STATS] = { listen_stats_scrn, NULL, &tagcache_menu },
     [GO_TO_ALBUM_COVERS_TRACKS] = { browser, (void*)GO_TO_ALBUM_COVERS_TRACKS, &tagcache_menu },
@@ -1122,6 +1130,8 @@ MENUITEM_RETURNVALUE(arcade_item, ID2P(LANG_ARCADE), GO_TO_ARCADE,
                         item_callback, Icon_Plugin);
 MENUITEM_RETURNVALUE(spun_item, ID2P(LANG_SPUN), GO_TO_SPUN,
                         NULL, Icon_Audio);
+MENUITEM_RETURNVALUE(pomodoro_item, ID2P(LANG_POMODORO), GO_TO_POMODORO,
+                        item_callback, Icon_Plugin);
 MENUITEM_RETURNVALUE(podcasts_item, ID2P(LANG_PODCASTS), GO_TO_PODCASTS,
                         NULL, Icon_Audio);
 
@@ -1215,7 +1225,7 @@ MAKE_MENU(root_browse_menu, "Browse", 0, Icon_NOICON,
           &album_covers_item, &artist_portraits_item, &playlists,
           &file_browser);
 MAKE_MENU(root_more_menu, "More", 0, Icon_NOICON,
-          &books_item, &arcade_item, &spun_item);
+          &books_item, &arcade_item, &spun_item, &pomodoro_item);
 
 struct menu_item_ex root_menu_;
 static struct menu_callback_with_desc root_menu_desc = {
@@ -1242,6 +1252,7 @@ static struct menu_table menu_table[] = {
     { "videos", &videos_item },
 #endif
     { "spun", &spun_item },
+    { "pomodoro", &pomodoro_item },
     { "podcasts", &podcasts_item },
     { "playlists", &playlists },
     { "currentplaylist", &current_playlist },
@@ -1938,7 +1949,8 @@ void root_menu_set_default(void* setting, void* defaultval)
             || menu_table[i].item == &file_browser
             || menu_table[i].item == &books_item
             || menu_table[i].item == &arcade_item
-            || menu_table[i].item == &spun_item)
+            || menu_table[i].item == &spun_item
+            || menu_table[i].item == &pomodoro_item)
             continue;
         root_menu__[out++] = (struct menu_item_ex *)menu_table[i].item;
     }
@@ -2000,6 +2012,12 @@ static int item_callback(int action,
                     return ACTION_EXIT_MENUITEM;
             }
 #endif
+            else if (this_item == &pomodoro_item)
+            {
+                /* Off until the user turns it on in Settings > Features */
+                if (!global_settings.feature_pomodoro)
+                    return ACTION_EXIT_MENUITEM;
+            }
             else if (this_item == &arcade_item)
             {
                 /* On from the start, and shown once the File Index has

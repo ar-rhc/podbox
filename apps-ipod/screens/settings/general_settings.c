@@ -1288,7 +1288,8 @@ static char *feature_row_text(int selected_item, void *data,
     (void)selected_item;
     snprintf(buffer, buffer_len, "%s: %s",
              str(flag == &global_settings.feature_videos ? LANG_VIDEOS
-                                                         : LANG_ARCADE),
+                 : flag == &global_settings.feature_arcade ? LANG_ARCADE
+                 : LANG_POMODORO),
              str(*flag ? LANG_ON : LANG_OFF));
     return buffer;
 }
@@ -1312,8 +1313,22 @@ MENUITEM_FUNCTION_DYNTEXT_W_PARAM(feature_arcade_item, 0, feature_flip,
                                   feature_row_text, NULL,
                                   &global_settings.feature_arcade,
                                   NULL, Icon_NOICON);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(feature_pomodoro_item, 0, feature_flip,
+                                  &global_settings.feature_pomodoro,
+                                  feature_row_text, NULL,
+                                  &global_settings.feature_pomodoro,
+                                  NULL, Icon_NOICON);
+MENUITEM_SETTING(pomo_focus_item, &global_settings.pomo_focus, NULL);
+MENUITEM_SETTING(pomo_short_item, &global_settings.pomo_short, NULL);
+MENUITEM_SETTING(pomo_long_item, &global_settings.pomo_long, NULL);
+MENUITEM_SETTING(pomo_chime_item, &global_settings.pomo_chime, NULL);
+MENUITEM_SETTING(pomo_volume_item, &global_settings.pomo_volume, NULL);
+MAKE_MENU(pomodoro_settings_menu, ID2P(LANG_POMODORO_SETTINGS), 0, Icon_NOICON,
+          &pomo_focus_item, &pomo_short_item, &pomo_long_item,
+          &pomo_chime_item, &pomo_volume_item);
 MAKE_MENU(features_menu, ID2P(LANG_FEATURES), 0, Icon_NOICON,
-          &feature_videos_item, &feature_arcade_item);
+          &feature_videos_item, &feature_arcade_item, &feature_pomodoro_item,
+          &pomodoro_settings_menu);
 
 /* See the note where usb_menu is defined: this is built last because it
    gathers menus defined above it. */

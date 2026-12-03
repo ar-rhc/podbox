@@ -28953,3 +28953,143 @@
     *: "Videos"
   </voice>
 </phrase>
+<phrase>
+  id: LANG_POMODORO
+  desc: Pomodoro timer
+  user: core
+  <source>
+    *: "Pomodoro"
+  </source>
+  <dest>
+    *: "Pomodoro"
+  </dest>
+  <voice>
+    *: "Pomodoro"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_POMODORO_SETTINGS
+  desc: Pomodoro timer
+  user: core
+  <source>
+    *: "Pomodoro Settings"
+  </source>
+  <dest>
+    *: "Pomodoro Settings"
+  </dest>
+  <voice>
+    *: "Pomodoro Settings"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_POMODORO_FOCUS
+  desc: Pomodoro timer
+  user: core
+  <source>
+    *: "Focus Length"
+  </source>
+  <dest>
+    *: "Focus Length"
+  </dest>
+  <voice>
+    *: "Focus Length"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_POMODORO_SHORT
+  desc: Pomodoro timer
+  user: core
+  <source>
+    *: "Short Break"
+  </source>
+  <dest>
+    *: "Short Break"
+  </dest>
+  <voice>
+    *: "Short Break"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_POMODORO_LONG
+  desc: Pomodoro timer
+  user: core
+  <source>
+    *: "Long Break"
+  </source>
+  <dest>
+    *: "Long Break"
+  </dest>
+  <voice>
+    *: "Long Break"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_POMODORO_CHIME
+  desc: Pomodoro timer
+  user: core
+  <source>
+    *: "Chime"
+  </source>
+  <dest>
+    *: "Chime"
+  </dest>
+  <voice>
+    *: "Chime"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_POMODORO_BUZZER
+  desc: Pomodoro timer
+  user: core
+  <source>
+    *: "Buzzer"
+  </source>
+  <dest>
+    *: "Buzzer"
+  </dest>
+  <voice>
+    *: "Buzzer"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_POMODORO_HEADPHONES
+  desc: Pomodoro timer
+  user: core
+  <source>
+    *: "Headphones"
+  </source>
+  <dest>
+    *: "Headphones"
+  </dest>
+  <voice>
+    *: "Headphones"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_POMODORO_BOTH
+  desc: Pomodoro timer
+  user: core
+  <source>
+    *: "Both"
+  </source>
+  <dest>
+    *: "Both"
+  </dest>
+  <voice>
+    *: "Both"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_POMODORO_VOLUME
+  desc: Pomodoro timer
+  user: core
+  <source>
+    *: "Chime Volume"
+  </source>
+  <dest>
+    *: "Chime Volume"
+  </dest>
+  <voice>
+    *: "Chime Volume"
+  </voice>
+</phrase>

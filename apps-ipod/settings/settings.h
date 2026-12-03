@@ -1086,6 +1086,12 @@ struct user_settings
 
     bool feature_videos;  /* Settings > Features: Videos row */
     bool feature_arcade;  /* Settings > Features: Arcade row */
+    bool feature_pomodoro; /* Settings > Features: Pomodoro row (off by default) */
+    int pomo_focus;       /* minutes */
+    int pomo_short;       /* minutes */
+    int pomo_long;        /* minutes */
+    int pomo_chime;       /* 0 off, 1 buzzer, 2 headphones, 3 both */
+    int pomo_volume;      /* 1-5, headphones only */
 
     bool show_shutdown_message; /* toggle whether display lights up and displays message
                                 when shutting down */

@@ -481,6 +481,7 @@ static const struct { const char *name; bool reboot; } switchable[] = {
     { "usb-dac", true },            /* the USB Sound Card row */
     { "feature videos", false },
     { "feature arcade", false },
+    { "feature pomodoro", false },
 };
 
 static int switchable_index(const char *name)

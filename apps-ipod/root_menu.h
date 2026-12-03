@@ -103,6 +103,8 @@ enum {
     /* The Playback Report: listening statistics from the playback log
      * (viewers/playback_viewer/). */
     GO_TO_SPUN,
+    /* The Pomodoro timer (screens/pomodoro.c), a Features switch, off by default. */
+    GO_TO_POMODORO,
     /* The guests the library credits (screens/browse/featured_artists.c).
      * Reached only from the Music menu's built-in row, so it has no root-menu
      * entry -- but it still needs a code, because that is how a browse level
