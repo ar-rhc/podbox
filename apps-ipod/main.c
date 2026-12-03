@@ -960,7 +960,6 @@ static void init(void)
 #endif
     battery_log_init();
     live_log_init();
-    remote_ctl_init();
     accessory_supply_set(global_settings.accessory_supply);
 #ifdef HAVE_CODEC_SUPPLY_LEVEL
     codec_supply_set(global_settings.codec_supply_full);
@@ -979,6 +978,10 @@ static void init(void)
     hang_catch_init();
 #endif
     boot_anim_stop();
+    /* After the animation thread has gone: the player has a fixed number of
+     * thread slots, and with the animation holding one this thread was never
+     * created (the heartbeat showed loops=0). */
+    remote_ctl_init();
 }
 
 #ifdef CPU_PP

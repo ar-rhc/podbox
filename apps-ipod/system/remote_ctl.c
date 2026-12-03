@@ -574,8 +574,9 @@ static void remote_thread(void)
 void remote_ctl_init(void)
 {
     usb_serial_rx_hook = rx_hook;
-    create_thread(remote_thread, remote_stack, sizeof(remote_stack), 0,
-                  "remote" IF_PRIO(, PRIORITY_BACKGROUND) IF_COP(, CPU));
+    if (!create_thread(remote_thread, remote_stack, sizeof(remote_stack), 0,
+                       "remote" IF_PRIO(, PRIORITY_BACKGROUND) IF_COP(, CPU)))
+        remote_loops = ~0u;             /* no free thread slot: the heartbeat shows it */
 }
 
 #else
