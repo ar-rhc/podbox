@@ -1676,6 +1676,16 @@ first: with Mass Storage the player hands its disk over and stops. Off by
 default, since it adds a device to the connection. A change takes effect at
 the next connection.
 
+[feature videos]
+Shows or hides the Videos row in the main menu, and in Browse or More where it
+sits. Select flips it. On by default; the row also stays hidden while there is
+no Videos folder on the disk.
+
+[feature arcade]
+Shows or hides the Arcade row in the main menu, and in More where it sits.
+Select flips it. On by default; the row also stays hidden until the File Index
+has found a game.
+
 [debug log usb]
 Writes every USB connection step to usb.log in the .rockbox/logs folder,
 without the USB Log debug screen open, and every message a dock or car

@@ -1287,6 +1287,23 @@ Arcade IDE inside its built file, the Theme IDE in `LICENSES.txt` beside its pag
   - Copyright Sam Lantinga
   - Licensed under the zlib License
 
+### Control from a computer (USB serial)
+
+Your computer can control the player over the USB cable: what is playing,
+play, pause, next, previous, volume, the library and a few settings.
+- `Settings > System > USB`: set `USB Mode` to `Charge Only` and turn `USB Serial Log` on.
+  Keep `USB Sound Card` off: with it on, the player shows no serial port.
+- `tools/podctl.py` runs one command: `now`, `toggle`, `next`, `prev`, `vol <steps>`,
+  `lib count|name|select|up|reset <type> ...` (types: 1 playlist, 2 artist, 3 album,
+  4 genre, 5 track), `settings`, `setting <name>`, `set <name> <value>`.
+  Run it with `uv run --with pyserial python3 tools/podctl.py ...`.
+- `tools/podui.py` is a control page for the same: open `http://127.0.0.1:8766/` after
+  starting it. Now playing, buttons, the library and the switches.
+- `Settings > Features` turns Videos and Arcade on or off. Select flips a row.
+- `set` changes only a short list of settings: `usb-dac` (USB Sound Card, applies after
+  a reboot), `feature videos` and `feature arcade`.
+- Needs the player's own volume range; a dock connected at the same time refuses `lib`.
+
 ### The library tools
 
 `fetch_pb`, in `tools/fetch/`, is built with these projects. Its download carries the
