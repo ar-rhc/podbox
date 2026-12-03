@@ -26,6 +26,8 @@
 #include "settings/settings.h"
 #include "usbstack/usb_serial.h"
 #include "system/live_log.h"
+#include "system/volume.h"
+#include "metadata.h"
 #include "system/remote_ctl.h"
 
 #define RING_SIZE   2048
@@ -385,6 +387,81 @@ static void cmd_get(char *arg)
     reply("end %08lx", (unsigned long)crc);
 }
 
+/* ---- playback: what is playing, and the transport ---- */
+
+/* One text field of a reply: tabs and line ends would split the reply, so
+ * they become spaces. */
+static void clean(char *dst, size_t size, const char *src)
+{
+    size_t i = 0;
+
+    for (; src && src[i] && i + 1 < size; i++)
+        dst[i] = (src[i] == '\t' || src[i] == '\n' || src[i] == '\r') ? ' ' : src[i];
+    dst[i] = '\0';
+}
+
+/* now <state> <elapsed ms> <length ms> <volume>TAB title TAB artist TAB album
+ * state: 0 stopped, 1 playing, 2 paused. Without a track: "now 0 0 0 <vol>". */
+static void cmd_now(void)
+{
+    struct mp3entry *id3 = audio_current_track();
+    int st = audio_status();
+    int state = (st & AUDIO_STATUS_PAUSE) ? 2 : (st & AUDIO_STATUS_PLAY) ? 1 : 0;
+    char title[96], artist[64], album[64];
+    const char *name;
+
+    if (!id3 || !state)
+    {
+        reply("now 0 0 0 %d", global_status.volume);
+        return;
+    }
+    name = id3->title;
+    if (!name || !*name)
+    {
+        name = strrchr(id3->path, '/');
+        name = name ? name + 1 : id3->path;
+    }
+    clean(title, sizeof(title), name);
+    clean(artist, sizeof(artist), id3->artist);
+    clean(album, sizeof(album), id3->album);
+    reply("now %d %lu %lu %d\t%s\t%s\t%s", state,
+          (unsigned long)id3->elapsed, (unsigned long)id3->length,
+          global_status.volume, title, artist, album);
+}
+
+/* play | pause | toggle | next | prev | vol <steps> */
+static void cmd_transport(const char *cmd, const char *arg)
+{
+    int st = audio_status();
+    bool playing = st & AUDIO_STATUS_PLAY;
+    bool paused = st & AUDIO_STATUS_PAUSE;
+
+    if (!strcmp(cmd, "vol"))
+    {
+        int steps = atoi(arg);
+
+        if (steps < -20) steps = -20;
+        if (steps > 20) steps = 20;
+        adjust_volume(steps);
+        reply("vol %d", global_status.volume);
+        return;
+    }
+    if (!playing)
+    {
+        reply("err nothing playing");
+        return;
+    }
+    if (!strcmp(cmd, "next"))
+        audio_next();
+    else if (!strcmp(cmd, "prev"))
+        audio_prev();
+    else if (!strcmp(cmd, "pause") || (!strcmp(cmd, "toggle") && !paused))
+        audio_pause();
+    else
+        audio_resume();                 /* play, or toggle while paused */
+    reply("ok");
+}
+
 static void run_line(char *l)
 {
     char *arg = strchr(l, ' ');
@@ -408,6 +485,11 @@ static void run_line(char *l)
               battery_level(), charger_inserted() ? 1 : 0,
               global_settings.usb_mode, audio_status(),
               (unsigned long)(current_tick * 1000 / HZ));
+    else if (!strcmp(l, "now"))
+        cmd_now();
+    else if (!strcmp(l, "play") || !strcmp(l, "pause") || !strcmp(l, "toggle")
+             || !strcmp(l, "next") || !strcmp(l, "prev") || !strcmp(l, "vol"))
+        cmd_transport(l, arg);
     else if (!strcmp(l, "key"))
         cmd_key(arg);
     else if (!strcmp(l, "shot"))
