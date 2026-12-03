@@ -456,5 +456,6 @@ viewers/video_player/video_audio.c
 viewers/video_player/video_pcm.c
 viewers/video_player/video_playback.c
 viewers/video_player/video_player.c
+viewers/video_player/video_gallery.c
 viewers/video_player/hw_h264_wrap.c
 #endif

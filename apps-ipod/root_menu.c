@@ -46,6 +46,9 @@
 #include "screens/browse/browser_db.h"
 #include "screens/browse/ebook_shelf.h"
 #include "games/arcade/shelf.h"
+#ifdef HAVE_HW_H264
+#include "viewers/video_player/video_gallery.h"
+#endif
 #include "files/file_index.h"
 #include "screens/playback/wps.h"
 #include "playlist/playlist.h"
@@ -919,6 +922,17 @@ static int books_scrn(void* param)
     return ebook_shelf_run();
 }
 
+#ifdef HAVE_HW_H264
+/* Videos: the Carousel / Grid / File list sub-menu */
+static int videos_scrn(void* param)
+{
+    int ret = video_gallery_run();
+    if (ret == VIDEO_GALLERY_FILES)
+        return browser(param);
+    return ret;
+}
+#endif
+
 static int arcade_scrn(void* param)
 {
     (void)param;
@@ -1000,7 +1014,7 @@ static const struct root_items items[] = {
     [GO_TO_BOOKS] = { books_scrn, NULL, &text_viewer_menu },
     [GO_TO_ARCADE] = { arcade_scrn, NULL, NULL },
 #ifdef HAVE_HW_H264
-    [GO_TO_VIDEOS] = { browser, (void*)GO_TO_VIDEOS, NULL },
+    [GO_TO_VIDEOS] = { videos_scrn, (void*)GO_TO_VIDEOS, NULL },
 #endif
     [GO_TO_PODCASTS] = { browser, (void*)GO_TO_PODCASTS, &tagcache_menu },
     [GO_TO_SPUN] = { playback_viewer_scrn, NULL, NULL },
