@@ -46,6 +46,7 @@ extern const struct menu_item_ex
         , library_menu              /* general_settings.c */
         , power_menu                /* general_settings.c */
         , system_menu               /* general_settings.c */
+        , features_menu             /* general_settings.c */
         , appearance_menu           /* theme_settings.c   */
         , viewers_menu              /* general_settings.c -- listed under both
                                        Appearance and Library */

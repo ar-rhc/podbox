@@ -2410,6 +2410,11 @@ const struct settings_list settings[] = {
     OFFON_SETTING(0, keypress_restarts_sleeptimer, LANG_KEYPRESS_RESTARTS_SLEEP_TIMER, false,
                   "keypress restarts sleeptimer", set_keypress_restarts_sleep_timer),
 
+    OFFON_SETTING(0, feature_videos, LANG_VIDEOS, true,
+                  "feature videos", NULL),
+    OFFON_SETTING(0, feature_arcade, LANG_ARCADE, true,
+                  "feature arcade", NULL),
+
     OFFON_SETTING(0, show_shutdown_message, LANG_SHOW_SHUTDOWN_MESSAGE, true,
                   "show shutdown message", NULL),
 

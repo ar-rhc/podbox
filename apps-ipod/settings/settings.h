@@ -1084,6 +1084,9 @@ struct user_settings
     bool sleeptimer_on_startup;
     bool keypress_restarts_sleeptimer;
 
+    bool feature_videos;  /* Settings > Features: Videos row */
+    bool feature_arcade;  /* Settings > Features: Arcade row */
+
     bool show_shutdown_message; /* toggle whether display lights up and displays message
                                 when shutting down */
 

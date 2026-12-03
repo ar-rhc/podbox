@@ -28925,3 +28925,31 @@
     *: "Scrub"
   </voice>
 </phrase>
+<phrase>
+  id: LANG_FEATURES
+  desc: Settings menu row: switches for optional features
+  user: core
+  <source>
+    *: "Features"
+  </source>
+  <dest>
+    *: "Features"
+  </dest>
+  <voice>
+    *: "Features"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_VIDEOS
+  desc: Videos feature name in Settings > Features
+  user: core
+  <source>
+    *: "Videos"
+  </source>
+  <dest>
+    *: "Videos"
+  </dest>
+  <voice>
+    *: "Videos"
+  </voice>
+</phrase>

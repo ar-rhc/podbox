@@ -1996,7 +1996,7 @@ static int item_callback(int action,
             else if (this_item == &videos_item)
             {
                 /* On from the start, shown only while /Videos exists */
-                if (!dir_exists("/Videos"))
+                if (!global_settings.feature_videos || !dir_exists("/Videos"))
                     return ACTION_EXIT_MENUITEM;
             }
 #endif
@@ -2004,7 +2004,7 @@ static int item_callback(int action,
             {
                 /* On from the start, and shown once the File Index has
                  * found a game: one header read, on the same terms. */
-                if (!file_index_has_games())
+                if (!global_settings.feature_arcade || !file_index_has_games())
                     return ACTION_EXIT_MENUITEM;
             }
         break;

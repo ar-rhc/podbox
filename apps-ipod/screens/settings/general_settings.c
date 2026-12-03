@@ -1277,6 +1277,13 @@ MAKE_MENU(library_menu, ID2P(LANG_LIBRARY), 0, Icon_Playlist,
           &viewers_menu,
           &maintenance_menu);
 
+/* Features: one switch per optional feature. Each is checked where the
+ * feature's root row is built (root_menu.c, item_callback). */
+MENUITEM_SETTING(feature_videos_item, &global_settings.feature_videos, NULL);
+MENUITEM_SETTING(feature_arcade_item, &global_settings.feature_arcade, NULL);
+MAKE_MENU(features_menu, ID2P(LANG_FEATURES), 0, Icon_NOICON,
+          &feature_videos_item, &feature_arcade_item);
+
 /* See the note where usb_menu is defined: this is built last because it
    gathers menus defined above it. */
 MAKE_MENU(system_menu, ID2P(LANG_SYSTEM),
