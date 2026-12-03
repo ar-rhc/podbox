@@ -37,6 +37,10 @@ static const struct tag_info custom_tags[] =
     /* True while Scrub has the wheel moving the play position, for a theme
      * to draw its scrubber; the progress tags already show the target. */
     TAG(SKIN_TOKEN_SCRUBBING,          "ms", "",     SKIN_REFRESH_DYNAMIC),
+    /* The Pomodoro timer's time left ("12:30"), empty unless a timer is
+     * running or paused part-way; %bpp is true while that timer is paused. */
+    TAG(SKIN_TOKEN_POMODORO_TIME,      "bpm", "",    SKIN_REFRESH_DYNAMIC),
+    TAG(SKIN_TOKEN_POMODORO_PAUSED,    "bpp", "",    SKIN_REFRESH_DYNAMIC),
     /* The wrap argument is lowercase 's' for the same reason as the filter
      * chain after it: upstream's 'S' would make the arguments past it
      * reachable only by also writing wrap or nowrap.

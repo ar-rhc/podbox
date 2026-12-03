@@ -1081,6 +1081,12 @@ struct user_settings
     bool sleeptimer_on_startup;
     bool keypress_restarts_sleeptimer;
 
+    bool feature_pomodoro; /* Settings > Pomodoro: show the row in the main menu (off by default) */
+    int pomo_focus;       /* minutes */
+    int pomo_short;       /* minutes */
+    int pomo_long;        /* minutes */
+    int pomo_chime;       /* 0 off, 1 buzzer, 2 headphones, 3 both */
+    int pomo_volume;      /* 1-5, headphones only */
     bool show_shutdown_message; /* toggle whether display lights up and displays message
                                 when shutting down */
 

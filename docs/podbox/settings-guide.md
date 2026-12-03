@@ -596,6 +596,19 @@ Shadow Colour only while there is a shadow to colour.
 | Car Adapter Mode | Pauses when external power is cut and resumes when it returns, so the player follows the car's ignition. | No | **Adv** |
 | Delay Before Resume | How long to wait after power returns before resuming, so a stall or a restart does not start the music. | 5 s | **Adv** |
 
+### Pomodoro
+
+| Setting | What it does | Default | |
+|---|---|---|---|
+| Pomodoro | Shows or hides the Pomodoro timer row in the main menu. Select flips it. Off by default. | Off |  |
+| Focus Length | How long a focus period lasts. The wheel changes it on the Pomodoro screen before a period starts. | 25 min |  |
+| Short Break | How long the break after a focus period lasts. | 5 min |  |
+| Long Break | How long the break lasts after every fourth focus period. | 15 min |  |
+| Chime | What sounds when a period ends: the player's built-in buzzer, the headphones, both, or nothing. | Buzzer |  |
+| Chime Volume | How loud the chime is in the headphones, from 1 to 5. The buzzer has one volume. | 3 |  |
+
+On the Pomodoro screen, Play or Select starts and pauses, Right skips to the next period, Left resets the period and stops it, Menu leaves, and the wheel sets the focus length before a period starts. Hold Play or Select to open the Pomodoro settings (Focus Length to Chime Volume above). The timer keeps running after you leave: its time left shows in the header, and the chime sounds at the end of a period (up to five seconds late) on any screen.
+
 ### System
 
 | Setting | What it does | Default | |

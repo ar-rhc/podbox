@@ -648,6 +648,10 @@ of settings you've changed, and an explanation of every setting**
   - `Settings > Settings Mode`: `Standard` or `Everything`
 - See every setting you have changed in one list
   - `Settings > Changed Settings`
+- A Pomodoro focus timer
+  - `Settings > Pomodoro`: turn it on to add a Pomodoro row to the main menu, and set the focus and break lengths and the chime.
+    Play or Select starts and pauses, Right skips to the next period, Left resets it, Menu leaves (the timer keeps running, and the
+    time shows in the Scrim header), and holding Play opens the Pomodoro settings.
 - Read what a setting does
   - Hold `Select` on it and select `Explain`
 - Shut down or restart from the menu

@@ -2410,6 +2410,21 @@ const struct settings_list settings[] = {
     OFFON_SETTING(0, keypress_restarts_sleeptimer, LANG_KEYPRESS_RESTARTS_SLEEP_TIMER, false,
                   "keypress restarts sleeptimer", set_keypress_restarts_sleep_timer),
 
+    OFFON_SETTING(0, feature_pomodoro, LANG_POMODORO, false,
+                  "feature pomodoro", NULL),
+    INT_SETTING(F_TIME_SETTING, pomo_focus, LANG_POMODORO_FOCUS, 25,
+                "pomodoro focus", UNIT_MIN, 5, 60, 5, NULL, NULL, NULL),
+    INT_SETTING(F_TIME_SETTING, pomo_short, LANG_POMODORO_SHORT, 5,
+                "pomodoro short break", UNIT_MIN, 1, 30, 1, NULL, NULL, NULL),
+    INT_SETTING(F_TIME_SETTING, pomo_long, LANG_POMODORO_LONG, 15,
+                "pomodoro long break", UNIT_MIN, 5, 60, 5, NULL, NULL, NULL),
+    CHOICE_SETTING(0, pomo_chime, LANG_POMODORO_CHIME, 1, "pomodoro chime",
+                   "off,buzzer,headphones,both", NULL, 4,
+                   ID2P(LANG_OFF), ID2P(LANG_POMODORO_BUZZER),
+                   ID2P(LANG_POMODORO_HEADPHONES), ID2P(LANG_POMODORO_BOTH)),
+    INT_SETTING(0, pomo_volume, LANG_POMODORO_VOLUME, 3, "pomodoro volume",
+                UNIT_INT, 1, 5, 1, NULL, NULL, NULL),
+
     OFFON_SETTING(0, show_shutdown_message, LANG_SHOW_SHUTDOWN_MESSAGE, true,
                   "show shutdown message", NULL),
 

@@ -44,6 +44,7 @@
 #include "screens/browse/browser.h"
 #include "screens/browse/browser_db.h"
 #include "screens/browse/ebook_shelf.h"
+#include "screens/pomodoro.h"
 #include "games/arcade/shelf.h"
 #include "files/file_index.h"
 #include "screens/playback/wps.h"
@@ -913,6 +914,12 @@ static int books_scrn(void* param)
     return ebook_shelf_run();
 }
 
+static int pomodoro_scrn(void* param)
+{
+    (void)param;
+    return pomodoro_run();
+}
+
 static int arcade_scrn(void* param)
 {
     (void)param;
@@ -995,6 +1002,7 @@ static const struct root_items items[] = {
     [GO_TO_ARCADE] = { arcade_scrn, NULL, NULL },
     [GO_TO_PODCASTS] = { browser, (void*)GO_TO_PODCASTS, &tagcache_menu },
     [GO_TO_SPUN] = { playback_viewer_scrn, NULL, NULL },
+    [GO_TO_POMODORO] = { pomodoro_scrn, NULL, NULL },
     [GO_TO_MUSIC_QUIZ] = { plugins_browser_removed, NULL, NULL },
     [GO_TO_LISTEN_STATS] = { listen_stats_scrn, NULL, &tagcache_menu },
     [GO_TO_ALBUM_COVERS_TRACKS] = { browser, (void*)GO_TO_ALBUM_COVERS_TRACKS, &tagcache_menu },
@@ -1062,6 +1070,8 @@ MENUITEM_RETURNVALUE(arcade_item, ID2P(LANG_ARCADE), GO_TO_ARCADE,
                         item_callback, Icon_Plugin);
 MENUITEM_RETURNVALUE(spun_item, ID2P(LANG_SPUN), GO_TO_SPUN,
                         NULL, Icon_Audio);
+MENUITEM_RETURNVALUE(pomodoro_item, ID2P(LANG_POMODORO), GO_TO_POMODORO,
+                        item_callback, Icon_Plugin);
 MENUITEM_RETURNVALUE(podcasts_item, ID2P(LANG_PODCASTS), GO_TO_PODCASTS,
                         NULL, Icon_Audio);
 
@@ -1171,6 +1181,7 @@ static struct menu_table menu_table[] = {
     { "books", &books_item },
     { "arcade", &arcade_item },
     { "spun", &spun_item },
+    { "pomodoro", &pomodoro_item },
     { "podcasts", &podcasts_item },
     { "playlists", &playlists },
     { "currentplaylist", &current_playlist },
@@ -1223,7 +1234,7 @@ static void root_menu_apply_canonical_order(void)
     static const struct menu_item_ex * const after_tagnavi[] = {
         &current_playlist, &playlists, &spun_item,
         &file_browser, &books_item, &documents_item, &images_item,
-        &arcade_item, &shortcut_menu,
+        &arcade_item, &pomodoro_item, &shortcut_menu,
         &menu_, &system_menu_,
     };
     struct menu_item_ex *reordered[MAX_MENU_ITEMS];
@@ -1339,8 +1350,9 @@ static int root_menu_off_find(const struct menu_item_ex *item)
  * its anchors that is on, else before Settings. Customize Main Menu then
  * shows it there, and turning it on leaves it there. Podcasts and the tagnavi
  * rows are left out: their settings and tagnavi.config place them. The
- * Arcade joins turned on instead: it shows itself only once a game is found
- * (item_callback()), so it costs an order saved before it nothing. */
+ * Arcade and Pomodoro join turned on instead: each shows itself only when
+ * it has something (a game found, the Pomodoro setting on; item_callback()),
+ * so it costs an order saved before it nothing. */
 static const struct {
     const struct menu_item_ex *item;
     const struct menu_item_ex *after[3];
@@ -1349,6 +1361,7 @@ static const struct {
     { &documents_item,    { &books_item, &file_browser } },
     { &images_item,       { &documents_item, &books_item, &file_browser } },
     { &arcade_item,        { &images_item, &documents_item, &file_browser } },
+    { &pomodoro_item,      { &arcade_item, &images_item, &file_browser } },
     { &random_album_item, { &db_browser, NULL } },
     { &db_search_item,    { &db_browser, NULL } },
     { &current_playlist,  { &playlists, NULL } },
@@ -1386,7 +1399,7 @@ static void root_menu_place(int idx, int home)
             break;
         }
     }
-    if (item == &arcade_item)
+    if (item == &arcade_item || item == &pomodoro_item)
     {
         if (count < MAX_MENU_ITEMS)
         {
@@ -1898,6 +1911,12 @@ static int item_callback(int action,
                 char path[MAX_PATH];
                 if (!text_viewer_last_document(path, sizeof(path)) ||
                     !file_exists(path))
+                    return ACTION_EXIT_MENUITEM;
+            }
+            else if (this_item == &pomodoro_item)
+            {
+                /* Off until the user turns it on in Settings > Pomodoro */
+                if (!global_settings.feature_pomodoro)
                     return ACTION_EXIT_MENUITEM;
             }
             else if (this_item == &arcade_item)

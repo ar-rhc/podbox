@@ -54,6 +54,19 @@ static const struct button_mapping button_context_standard[]  = {
     LAST_ITEM_IN_LIST
 }; /* button_context_standard */
 
+/* The Pomodoro screen. Play taps start/pause, held Play opens its settings,
+ * Right skips (ACTION_STD_MENU), Left resets (ACTION_STD_CANCEL), Menu exits
+ * (ACTION_STD_QUICKSCREEN). Select and the wheel keep the standard actions. */
+static const struct button_mapping button_context_pomodoro[]  = {
+    { ACTION_STD_OK,            BUTTON_PLAY|BUTTON_REL,             BUTTON_PLAY },
+    { ACTION_STD_CONTEXT,       BUTTON_PLAY|BUTTON_REPEAT,          BUTTON_NONE },
+    { ACTION_STD_MENU,          BUTTON_RIGHT,                       BUTTON_NONE },
+    { ACTION_NONE,              BUTTON_MENU|BUTTON_REPEAT,          BUTTON_NONE },
+    { ACTION_STD_QUICKSCREEN,   BUTTON_MENU|BUTTON_REL,             BUTTON_MENU },
+
+    LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_STD)
+}; /* button_context_pomodoro */
+
 /* A list in selecting mode. A tap of SELECT ticks a row; held, it belongs to a
  * run (list_select.c reads it from button_status() as the wheel turns), so
  * the context menu it would open is claimed here, and a release after the
@@ -467,6 +480,8 @@ const struct button_mapping* get_context_mapping(int context)
     {
         case CONTEXT_STD:
             return button_context_standard;
+        case CONTEXT_CUSTOM|CONTEXT_STD:
+            return button_context_pomodoro;
         case CONTEXT_WPS:
             return button_context_wps;
 

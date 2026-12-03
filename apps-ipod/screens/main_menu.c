@@ -500,6 +500,7 @@ MAKE_MENU(main_menu_, ID2P(LANG_SETTINGS), NULL,
         &library_menu,
         &appearance_menu,
         &power_menu,
+        &pomodoro_settings_menu,
         &system_menu,
         /* At the foot of the root rather than buried in System: it changes the
            shape of every screen in the tree, so it belongs where the tree

@@ -26,6 +26,7 @@
 #include "screens/browse/browser_db.h"
 #include "screens/music_menu_config.h"
 #include "usb.h"
+#include "screens/pomodoro.h"
 #ifdef IPOD_ACCESSORY_PROTOCOL
 #include "iap.h"                 /* iap_accessory_present */
 #endif
@@ -1270,6 +1271,22 @@ MAKE_MENU(library_menu, ID2P(LANG_LIBRARY), 0, Icon_Playlist,
           &playlist_engine_menu,
           &viewers_menu,
           &maintenance_menu);
+
+/* Settings > Pomodoro: the row switch, then the timer lengths and chime. */
+MENUITEM_SETTING(feature_pomodoro_item, &global_settings.feature_pomodoro, NULL);
+MENUITEM_SETTING(pomo_focus_item, &global_settings.pomo_focus, NULL);
+MENUITEM_SETTING(pomo_short_item, &global_settings.pomo_short, NULL);
+MENUITEM_SETTING(pomo_long_item, &global_settings.pomo_long, NULL);
+MENUITEM_SETTING(pomo_chime_item, &global_settings.pomo_chime, NULL);
+MENUITEM_SETTING(pomo_volume_item, &global_settings.pomo_volume, NULL);
+MAKE_MENU(pomodoro_settings_menu, ID2P(LANG_POMODORO), 0, Icon_Plugin,
+          &feature_pomodoro_item, &pomo_focus_item, &pomo_short_item, &pomo_long_item,
+          &pomo_chime_item, &pomo_volume_item);
+/* Opened by a long press of Play on the Pomodoro screen. */
+void pomodoro_settings_run(void)
+{
+    do_menu(&pomodoro_settings_menu, NULL, NULL, false);
+}
 
 /* See the note where usb_menu is defined: this is built last because it
    gathers menus defined above it. */

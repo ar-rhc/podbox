@@ -81,6 +81,7 @@
 #include "root_menu.h"
 #include "speech/language.h"
 #include "usb.h"
+#include "screens/pomodoro.h"
 #include "widgets/list.h"
 #include "screens/browse/browser.h"  /* browser_showing_art -- %La in chrome */
 #include "widgets/option_select.h"
@@ -2166,6 +2167,10 @@ const char *get_token_value(struct gui_wps *gwps,
             return "a";
         case SKIN_TOKEN_SCRUBBING:
             return wps_scrubbing() ? "s" : NULL;
+        case SKIN_TOKEN_POMODORO_TIME:
+            return pomodoro_time_left(buf, buf_size) ? buf : NULL;
+        case SKIN_TOKEN_POMODORO_PAUSED:
+            return pomodoro_paused() ? "p" : NULL;
         case SKIN_TOKEN_BUTTON_VOLUME:
             if (global_status.last_volume_change &&
                 TIME_BEFORE(current_tick, global_status.last_volume_change +

@@ -45,7 +45,7 @@
 %V(0,0,-,-,-)
 #
 # Top bar
-%?mv(3)<%Vd(Volume)|%Vd(Chrome)%?St(battery display)<%Vd(ChromeG)|%Vd(ChromeN)>>
+%?mv(3)<%Vd(Volume)|%Vd(Chrome)%?St(battery display)<%Vd(ChromeG)%?bpm<%Vd(PomoBox)%Vd(PomoText)>|%Vd(ChromeN)>>
 #
 # Quick settings. Cover Flow's %VI rides this line because a conditional
 # that flips clears its line's rect, and so does the shorter list a podcast's
@@ -76,6 +76,13 @@
 %ar%?cf<%cH:%cM|%cl:%cM %cP>
 %Vl(ChromeN,162,8,118,24,1)%Vf(000000)
 %ar%?cf<%cH:%cM|%cl:%cM %cP>  %bl%%
+#
+# - Pomodoro time, boxed, between the title and the time (dashed while paused).
+#   Shown with the graphic battery display only: the numeric one widens the time.
+%Vl(PomoBox,148,6,60,26,1)%Vf(000000)
+%?bpp<%dr(0,0,60,1,000000,-,7)%dr(0,25,60,1,000000,-,7)%dr(0,0,1,26,000000,-,7)%dr(59,0,1,26,000000,-,7)|%dr(0,0,60,1)%dr(0,25,60,1)%dr(0,0,1,26)%dr(59,0,1,26)>
+%Vl(PomoText,148,8,60,24,1)%Vf(000000)
+%ac%bpm
 #
 # List viewport
 %Vi(-,10,46,300,184,-)
