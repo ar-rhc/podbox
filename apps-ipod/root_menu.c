@@ -743,6 +743,8 @@ static bool slides(int screen)
         case GO_TO_ALBUM_COVERS_TRACKS:
         case GO_TO_ARCADE:
         case GO_TO_VIDEOS:
+        case GO_TO_BROWSE_GROUP:
+        case GO_TO_MORE_GROUP:
             return true;
         default:
             return false;
@@ -922,6 +924,31 @@ static int books_scrn(void* param)
     return ebook_shelf_run();
 }
 
+/* Browse and More: root rows that open a menu of other screens. The menu
+ * returns the screen picked, which the root loop then opens; backing out of it
+ * goes back to the root menu. */
+extern const struct menu_item_ex root_browse_menu, root_more_menu;
+
+static int group_scrn(const struct menu_item_ex *menu)
+{
+    int selected = 0;
+    int ret = do_menu(menu, &selected, NULL, false);
+
+    return ret == GO_TO_PREVIOUS ? GO_TO_ROOT : ret;
+}
+
+static int browse_group_scrn(void* param)
+{
+    (void)param;
+    return group_scrn(&root_browse_menu);
+}
+
+static int more_group_scrn(void* param)
+{
+    (void)param;
+    return group_scrn(&root_more_menu);
+}
+
 #ifdef HAVE_HW_H264
 /* Videos: the Carousel / Grid / File list sub-menu */
 static int videos_scrn(void* param)
@@ -1013,6 +1040,8 @@ static const struct root_items items[] = {
     [GO_TO_IMAGES] = { images_scrn, NULL, NULL },
     [GO_TO_BOOKS] = { books_scrn, NULL, &text_viewer_menu },
     [GO_TO_ARCADE] = { arcade_scrn, NULL, NULL },
+    [GO_TO_BROWSE_GROUP] = { browse_group_scrn, NULL, NULL },
+    [GO_TO_MORE_GROUP] = { more_group_scrn, NULL, NULL },
 #ifdef HAVE_HW_H264
     [GO_TO_VIDEOS] = { videos_scrn, (void*)GO_TO_VIDEOS, NULL },
 #endif
@@ -1085,6 +1114,10 @@ MENUITEM_RETURNVALUE(books_item, ID2P(LANG_EBOOKS), GO_TO_BOOKS,
 MENUITEM_RETURNVALUE(videos_item, "Videos", GO_TO_VIDEOS,
                         item_callback, Icon_Plugin);
 #endif
+MENUITEM_RETURNVALUE(browse_item, "Browse", GO_TO_BROWSE_GROUP,
+                        NULL, Icon_Folder);
+MENUITEM_RETURNVALUE(more_item, "More", GO_TO_MORE_GROUP,
+                        NULL, Icon_Folder);
 MENUITEM_RETURNVALUE(arcade_item, ID2P(LANG_ARCADE), GO_TO_ARCADE,
                         item_callback, Icon_Plugin);
 MENUITEM_RETURNVALUE(spun_item, ID2P(LANG_SPUN), GO_TO_SPUN,
@@ -1176,6 +1209,14 @@ MENUITEM_RETURNVALUE(current_playlist, ID2P(LANG_CURRENT_PLAYLIST),
 MENUITEM_RETURNVALUE(system_menu_, ID2P(LANG_SYSTEM), GO_TO_SYSTEM_SCREEN,
                      NULL, Icon_System_menu);
 
+/* What the two groups hold. The items are the root rows' own, so each keeps its
+ * own show-or-hide rule (Arcade and Videos hide when there is nothing). */
+MAKE_MENU(root_browse_menu, "Browse", 0, Icon_NOICON,
+          &album_covers_item, &artist_portraits_item, &playlists,
+          &file_browser);
+MAKE_MENU(root_more_menu, "More", 0, Icon_NOICON,
+          &books_item, &arcade_item, &spun_item, &shortcut_menu);
+
 struct menu_item_ex root_menu_;
 static struct menu_callback_with_desc root_menu_desc = {
         item_callback, ID2P(LANG_ROCKBOX_TITLE), Icon_Rockbox };
@@ -1207,6 +1248,8 @@ static struct menu_table menu_table[] = {
     { "shortcuts", &shortcut_menu },
     { "settings", &menu_ },
     { "system_menu", &system_menu_ },
+    { "browse", &browse_item },
+    { "more", &more_item },
     /* Kept last: root_menu_get_options()/root_menu_set_default() trim the
      * *tail* of this array down to however many of these are actually backed
      * by a tagnavi.config row (browser_db_get_main_menu_tag_row_count()), so any
@@ -1247,7 +1290,7 @@ static void root_menu_apply_canonical_order(void)
 {
     static const struct menu_item_ex * const before_tagnavi[] = {
         &wps_item, &continue_reading,
-        &db_browser, &album_covers_item, &artist_portraits_item,
+        &browse_item, &db_browser, &album_covers_item, &artist_portraits_item,
         &random_album_item,
     };
     static const struct menu_item_ex * const after_tagnavi[] = {
@@ -1256,7 +1299,7 @@ static void root_menu_apply_canonical_order(void)
 #ifdef HAVE_HW_H264
         &videos_item,
 #endif
-        &arcade_item, &shortcut_menu,
+        &more_item, &arcade_item, &shortcut_menu,
         &menu_, &system_menu_,
     };
     struct menu_item_ex *reordered[MAX_MENU_ITEMS];
@@ -1886,7 +1929,16 @@ void root_menu_set_default(void* setting, void* defaultval)
             || menu_table[i].item == &documents_item
             || menu_table[i].item == &images_item
             || menu_table[i].item == &current_playlist
-            || menu_table[i].item == &podcasts_item)
+            || menu_table[i].item == &podcasts_item
+            /* In Browse and More now */
+            || menu_table[i].item == &album_covers_item
+            || menu_table[i].item == &artist_portraits_item
+            || menu_table[i].item == &playlists
+            || menu_table[i].item == &file_browser
+            || menu_table[i].item == &books_item
+            || menu_table[i].item == &arcade_item
+            || menu_table[i].item == &spun_item
+            || menu_table[i].item == &shortcut_menu)
             continue;
         root_menu__[out++] = (struct menu_item_ex *)menu_table[i].item;
     }

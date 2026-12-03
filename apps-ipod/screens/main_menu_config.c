@@ -248,11 +248,14 @@ static void move_item(int from, int to)
 }
 
 /* Settings cannot be turned off: it is the only way back into this screen.
- * The WPS item can, even while playing -- the Play button still reaches the
+ * Nor can Browse and More: Album Covers, Files and the rest are off at the root
+ * and reachable only through them. The WPS item can, even while playing -- the Play button still reaches the
  * WPS. */
 static bool item_is_locked(int n)
 {
-    return strcmp(menu_items[n].string, "settings") == 0;
+    return strcmp(menu_items[n].string, "settings") == 0
+        || strcmp(menu_items[n].string, "browse") == 0
+        || strcmp(menu_items[n].string, "more") == 0;
 }
 
 static int menu_speak_item(int selected_item, void *data)
@@ -412,7 +415,9 @@ int main_menu_config(void)
                     gui_synclist_speak_item(&list);
                     break;
                 }
-                if (item_is_locked(cur_sel))
+                /* A locked row that is off can still be turned on: an order
+                 * saved before Browse and More existed has them off */
+                if (item_is_locked(cur_sel) && menu_items[cur_sel].enabled)
                 {
                     splash(HZ, ID2P(LANG_FAILED));
                     break;

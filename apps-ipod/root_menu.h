@@ -138,6 +138,9 @@ enum {
     GO_TO_ARCADE,
     /* The /Videos folder, for the hardware H.264 player (6G) */
     GO_TO_VIDEOS,
+    /* The root rows that open a menu of other screens: Browse and More */
+    GO_TO_BROWSE_GROUP,
+    GO_TO_MORE_GROUP,
 };
 extern struct menu_item_ex root_menu_;
 
