@@ -27,6 +27,7 @@
 #include "screens/browse/browser_db.h"
 #include "screens/music_menu_config.h"
 #include "usb.h"
+#include "screens/pomodoro.h"
 #ifdef IPOD_ACCESSORY_PROTOCOL
 #include "iap.h"                 /* iap_accessory_present */
 #endif
@@ -1331,7 +1332,13 @@ MENUITEM_FUNCTION(mods_item, 0, ID2P(LANG_MODS), mods_screen, NULL,
                   Icon_NOICON);
 MAKE_MENU(features_menu, ID2P(LANG_FEATURES), 0, Icon_NOICON,
           &feature_videos_item, &feature_arcade_item, &feature_pomodoro_item,
-          &pomodoro_settings_menu, &mods_item);
+          &mods_item);
+
+/* Opened by a long press of Play on the Pomodoro screen. */
+void pomodoro_settings_run(void)
+{
+    do_menu(&pomodoro_settings_menu, NULL, NULL, false);
+}
 
 /* See the note where usb_menu is defined: this is built last because it
    gathers menus defined above it. */

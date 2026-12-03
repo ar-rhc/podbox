@@ -1303,6 +1303,12 @@ play, pause, next, previous, volume, the library and a few settings.
   `kind:` and `version:` lines). Select turns one on or off. Mods are data only, never code, and
   nothing reads the folder at start-up. `podctl.py mods` lists them, `mod <folder> on|off` switches one.
 - `Settings > Features` turns Videos, Arcade and Pomodoro on or off. Select flips a row.
+- Pomodoro: Play or Select starts and pauses, Right skips to the next period, Left resets it, Menu leaves
+  (the timer keeps running; the time shows in the Scrim header), the wheel sets the focus length before a
+  period, and holding Play opens the Pomodoro settings.
+- Quick Screen: eight boxes on two pages (Left/Right turn the page, the wheel is volume). Select enters grid mode, Play goes to Now Playing
+  (wheel picks, Left/Right change, hold Select to move a box). Design notes: `docs/podbox/design/quickscreen/`
+  on branch `feature/quickscreen`.
 - `set` changes only a short list of settings: `usb-dac` (USB Sound Card, applies after
   a reboot), `feature videos` and `feature arcade`.
 - Needs the player's own volume range; a dock connected at the same time refuses `lib`.

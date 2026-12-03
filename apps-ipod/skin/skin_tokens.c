@@ -81,6 +81,8 @@
 #include "root_menu.h"
 #include "speech/language.h"
 #include "usb.h"
+#include "screens/pomodoro.h"
+#include "screens/playback/quick_screen.h"
 #include "widgets/list.h"
 #include "screens/browse/browser.h"  /* browser_showing_art -- %La in chrome */
 #include "widgets/option_select.h"
@@ -1369,7 +1371,7 @@ static const char* get_qs_token_value(struct wps_token *token, char *buf, int bu
         default:
             return NULL;
     }
-    const struct settings_list *qs_setting = global_settings.qs_items[item];
+    const struct settings_list *qs_setting = quickscreen_visible_item(item);
 
     if (qs_setting == NULL)
         return "ERR";
@@ -2166,6 +2168,48 @@ const char *get_token_value(struct gui_wps *gwps,
             return "a";
         case SKIN_TOKEN_SCRUBBING:
             return wps_scrubbing() ? "s" : NULL;
+        case SKIN_TOKEN_POMODORO_TIME:
+            return pomodoro_time_left(buf, buf_size) ? buf : NULL;
+        case SKIN_TOKEN_POMODORO_PAUSED:
+            return pomodoro_paused() ? "p" : NULL;
+        case SKIN_TOKEN_USB_MODE_NAME:
+            return global_settings.usb_mode == 1 ? "Charge"
+                 : global_settings.usb_mode == 2 ? "Drive Only" : "Disk";
+        case SKIN_TOKEN_QS_HIGHLIGHT:
+            if (quickscreen_mode() == QS_MODE_NORMAL)
+                return NULL;
+            numeric_ret = quickscreen_highlight();
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
+        case SKIN_TOKEN_QS_MODE:
+            numeric_ret = quickscreen_mode();
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
+        case SKIN_TOKEN_QS_PAGE:
+            numeric_ret = quickscreen_page();
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
+        case SKIN_TOKEN_QS_RANGE_TOP:
+        case SKIN_TOKEN_QS_RANGE_LEFT:
+        case SKIN_TOKEN_QS_RANGE_RIGHT:
+        case SKIN_TOKEN_QS_RANGE_BOTTOM:
+        {
+            const struct settings_list *qs_setting = quickscreen_visible_item(
+                token->type == SKIN_TOKEN_QS_RANGE_TOP ? QUICKSCREEN_TOP
+              : token->type == SKIN_TOKEN_QS_RANGE_LEFT ? QUICKSCREEN_LEFT
+              : token->type == SKIN_TOKEN_QS_RANGE_RIGHT ? QUICKSCREEN_RIGHT
+              : QUICKSCREEN_BOTTOM);
+
+            numeric_ret = qs_setting ? option_value_position(qs_setting) : -1;
+            if (numeric_ret < 0)
+                return NULL;
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
+        }
         case SKIN_TOKEN_BUTTON_VOLUME:
             if (global_status.last_volume_change &&
                 TIME_BEFORE(current_tick, global_status.last_volume_change +

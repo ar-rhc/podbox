@@ -23,6 +23,8 @@ enum shortcut_type {
     SHORTCUT_SHUTDOWN,
     SHORTCUT_REBOOT,
     SHORTCUT_TIME,
+    SHORTCUT_QUICKSCREEN,   /* opens the Quick Screen */
+    SHORTCUT_POMODORO,      /* opens the Pomodoro timer (Features switch on) */
 
     SHORTCUT_TYPE_COUNT
 };

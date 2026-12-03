@@ -56,6 +56,8 @@
 #include "pathfuncs.h"
 #include "files/filetypes.h"
 #include "shortcuts.h"
+#include "screens/playback/quick_screen.h"
+#include "screens/pomodoro.h"
 #include "context_menu.h"
 #include "system/app_util.h"
 #include "speech/talk.h"
@@ -75,6 +77,8 @@ static const char * const type_strings[SHORTCUT_TYPE_COUNT] = {
     [SHORTCUT_REBOOT] = "reboot",
     [SHORTCUT_TIME] = "time",
     [SHORTCUT_FILE] = "file",
+    [SHORTCUT_QUICKSCREEN] = "quickscreen",
+    [SHORTCUT_POMODORO] = "pomodoro",
 };
 
 struct shortcut {
@@ -220,6 +224,8 @@ static bool verify_shortcut(struct shortcut* sc)
         case SHORTCUT_SEPARATOR:
         case SHORTCUT_SHUTDOWN:
         case SHORTCUT_REBOOT:
+        case SHORTCUT_QUICKSCREEN:
+        case SHORTCUT_POMODORO:
         default:
             break;
     }
@@ -469,6 +475,8 @@ static int readline_cb(int n, char *buf, void *parameters)
                 case SHORTCUT_SEPARATOR:
                 case SHORTCUT_SHUTDOWN:
                 case SHORTCUT_REBOOT:
+                case SHORTCUT_QUICKSCREEN:
+                case SHORTCUT_POMODORO:
                     break;
             }
         }
@@ -567,6 +575,10 @@ static const char * shortcut_label(int selected_item, char * buffer,
     }
     else if (sc->type == SHORTCUT_SEPARATOR)
         return sc->name;
+    else if (sc->type == SHORTCUT_QUICKSCREEN && sc->name[0] == '\0')
+        return P2STR(ID2P(LANG_QUICK_SETTINGS));
+    else if (sc->type == SHORTCUT_POMODORO && sc->name[0] == '\0')
+        return P2STR(ID2P(LANG_POMODORO));
     else if (sc->type == SHORTCUT_TIME)
     {
         if (sc->u.timedata.sleep_timeout < 0
@@ -610,11 +622,27 @@ static const char * shortcut_label(int selected_item, char * buffer,
     return sc->name[0] ? sc->name : ret;
 }
 
+/* An apply row is marked with * while its setting already holds that value,
+ * and indented to match when it does not, so a pair such as USB Mode: Charge
+ * and USB Mode: Disk shows which one is on. */
 static const char * shortcut_menu_get_name(int selected_item, void * data,
                                            char * buffer, size_t buffer_len)
 {
+    struct shortcut *sc = get_shortcut(selected_item, NULL);
+    char label[MAX_SHORTCUT_NAME + 2 * MAX_PATH];
+    char now[64];
+
     (void)data;
-    return shortcut_label(selected_item, buffer, buffer_len);
+    if (!sc || sc->type != SHORTCUT_SETTING_APPLY || !sc->setting)
+        return shortcut_label(selected_item, buffer, buffer_len);
+
+    strmemccpy(label, shortcut_label(selected_item, buffer, buffer_len),
+               sizeof(label));
+    now[0] = '\0';
+    cfg_to_string(sc->setting, now, sizeof(now));
+    snprintf(buffer, buffer_len, "%s%s", strcmp(now, sc->u.path) ? "   " : "* ",
+             label);
+    return buffer;
 }
 
 static int shortcut_menu_speak_item(int selected_item, void * data)
@@ -910,6 +938,8 @@ static enum themable_icons shortcut_menu_get_icon(int selected_item, void * data
         [SHORTCUT_REBOOT] = Icon_System_menu,
         [SHORTCUT_TIME] = Icon_Menu_functioncall,
         [SHORTCUT_FILE] = Icon_NOICON,
+        [SHORTCUT_QUICKSCREEN] = Icon_Menu_setting,
+        [SHORTCUT_POMODORO] = Icon_Menu_functioncall,
     };
 
     (void)data;
@@ -1054,6 +1084,24 @@ int do_shortcut_menu(void *ignored)
                             sc->name[0] ? sc->name : sc->u.path);
                     break;
                 }
+                case SHORTCUT_QUICKSCREEN:
+                    /* -1 matches no action, so only Back leaves it */
+                {
+                    int qret = quick_screen_quick(-1);
+
+                    if (qret == QUICKSCREEN_IN_USB)
+                        done = GO_TO_ROOT;
+                    else if (qret == QUICKSCREEN_GOTO_WPS)
+                        done = GO_TO_WPS;
+                    break;
+                }
+                case SHORTCUT_POMODORO:
+                    if (!global_settings.feature_pomodoro)
+                        splash(HZ * 2, "Pomodoro is off: Settings > Features");
+                    else
+                        done = pomodoro_run() == GO_TO_PREVIOUS
+                               ? GO_TO_PREVIOUS : GO_TO_ROOT;
+                    break;
                 case SHORTCUT_SETTING:
                 {
                     do_setting_screen(sc->setting,

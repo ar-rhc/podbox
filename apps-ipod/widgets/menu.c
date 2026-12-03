@@ -940,6 +940,10 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
                                         ID2P(LANG_LEFT_QS_ITEM),
                                         ID2P(LANG_BOTTOM_QS_ITEM),
                                         ID2P(LANG_RIGHT_QS_ITEM),
+                                        ID2P(LANG_TOP_QS_ITEM_P2),
+                                        ID2P(LANG_LEFT_QS_ITEM_P2),
+                                        ID2P(LANG_BOTTOM_QS_ITEM_P2),
+                                        ID2P(LANG_RIGHT_QS_ITEM_P2),
                                         ID2P(LANG_ADD_CURRENT_TO_FAVES),
                                         ID2P(LANG_ADD_TO_FAVES));
 
@@ -987,12 +991,25 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
                         case 5: /* set as right QS item */
                             global_settings.qs_items[QUICKSCREEN_RIGHT] = setting;
                             break;
-                        case 6: /* Add current value of setting to faves.
+                        case 6: /* set as top QS item, page 2 */
+                        case 7: /* left */
+                        case 8: /* bottom */
+                        case 9: /* right */
+                        {
+                            static const int8_t slot[4] = {
+                                QUICKSCREEN_TOP, QUICKSCREEN_LEFT,
+                                QUICKSCREEN_BOTTOM, QUICKSCREEN_RIGHT };
+
+                            global_settings.qs_items[QUICKSCREEN_ITEM_COUNT
+                                                     + slot[msel - 6]] = setting;
+                            break;
+                        }
+                        case 10: /* Add current value of setting to faves.
                                    Same limitation on which can be
                                    added to the shortcuts menu as the quickscreen */
                             shortcuts_add(SHORTCUT_SETTING_APPLY, (void*)setting);
                             break;
-                        case 7: /* Add to faves. Same limitation on which can be
+                        case 11: /* Add to faves. Same limitation on which can be
                                   added to the shortcuts menu as the quickscreen */
                             shortcuts_add(SHORTCUT_SETTING, (void*)setting);
                             break;

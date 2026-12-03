@@ -1,9 +1,12 @@
 /***************************************************************************
  * GNU General Public License (version 2+)
  *
- * Pomodoro: a focus timer (Settings > Features > Pomodoro Settings holds the
- * lengths and the chime). Select starts or pauses, the wheel changes the focus
- * length while it is stopped, Back leaves and ends the timer. Focus sessions
+ * Pomodoro: a focus timer that keeps running after the screen is left: the
+ * state below lives for the whole session, and a background tick (and the
+ * screen, while open) moves it from period to period. The wheel changes the
+ * focus length while it is stopped. Play or Select starts and pauses, held
+ * Play opens the Pomodoro settings, Right skips to the next period, Left
+ * resets the period, Menu leaves and the timer keeps running. Focus sessions
  * done today are kept in .rockbox/pomodoro.txt as "<yyyymmdd> <count>".
  ****************************************************************************/
 #include "config.h"
@@ -19,8 +22,11 @@
 #include "input/action.h"
 #include "settings/settings.h"
 #include "audio/beep.h"
+#include "system/bg_task.h"
 #include "piezo.h"
 #include "root_menu.h"
+#include "draw/screen_access.h"
+#include "draw/viewport.h"
 #include "screens/pomodoro.h"
 
 #define COUNT_FILE ROCKBOX_DIR "/pomodoro.txt"
@@ -31,6 +37,8 @@ enum { FOCUS, SHORT_BREAK, LONG_BREAK };
 static int phase, done_today;
 static bool running;
 static long end_tick, paused_left;      /* ticks */
+static bool started;                    /* state set up by pomodoro_ready() */
+static bool in_poll;                    /* a phase change is under way */
 
 static long phase_ticks(void)
 {
@@ -207,6 +215,16 @@ static void phase_start(int p, bool run)
     end_tick = current_tick + paused_left;
 }
 
+/* First use: read today's count and stand at the start of a focus period. */
+static void pomodoro_ready(void)
+{
+    if (started)
+        return;
+    started = true;
+    count_load();
+    phase_start(FOCUS, false);
+}
+
 static void phase_next(void)
 {
     if (phase == FOCUS)
@@ -221,27 +239,80 @@ static void phase_next(void)
     chime();
 }
 
+/* Moves to the next period when this one has run out. True when it did.
+ * Threads switch only where one waits, and the chime waits, so in_poll keeps
+ * the screen and the background tick from both taking the same change. */
+static bool pomodoro_poll(void)
+{
+    if (!started || in_poll || !running || !TIME_AFTER(current_tick, end_tick))
+        return false;
+    in_poll = true;
+    phase_next();
+    in_poll = false;
+    return true;
+}
+
+static void pomodoro_request(bool rebuild)
+{
+    (void)rebuild;
+}
+
+static void pomodoro_tick(void)
+{
+    if (global_settings.feature_pomodoro)
+        pomodoro_poll();
+}
+
+static struct bg_task pomodoro_task = {
+    .name    = "Pomodoro",
+    .request = pomodoro_request,
+    .tick    = pomodoro_tick,
+};
+
+void pomodoro_init(void)
+{
+    bg_task_init(&pomodoro_task);
+}
+
+bool pomodoro_paused(void)
+{
+    return started && !running;
+}
+
+bool pomodoro_time_left(char *buf, int buf_len)
+{
+    long secs;
+
+    if (!started || !global_settings.feature_pomodoro)
+        return false;
+    if (!running && paused_left >= phase_ticks())
+        return false;                      /* stopped at the start: no timer */
+    secs = (ticks_left() + HZ - 1) / HZ;
+    snprintf(buf, buf_len, "%ld:%02ld", secs / 60, secs % 60);
+    return true;
+}
+
 int pomodoro_run(void)
 {
     int flash = 0;
     bool focus_changed = false;
 
+    /* Take the theme's status bar off the screen: left on, its skin redraws
+     * the header between our frames and the two flash. */
+    FOR_NB_SCREENS(i)
+        viewportmanager_theme_enable(i, false, NULL);
     lcd_setfont(FONT_UI);
-    count_load();
-    phase_start(FOCUS, false);
+    pomodoro_ready();
 
     for (;;)
     {
-        if (running && TIME_AFTER(current_tick, end_tick))
-        {
-            phase_next();
+        if (pomodoro_poll())
             flash = 8;
-        }
         draw(flash & 1);
         if (flash)
             flash--;
 
-        int act = get_action(CONTEXT_STD, HZ / 4);
+        int act = get_action(CONTEXT_CUSTOM | CONTEXT_STD, HZ / 4);
 
         switch (act)
         {
@@ -275,11 +346,27 @@ int pomodoro_run(void)
                 }
                 break;
             }
-            case ACTION_STD_CANCEL:
-            case ACTION_STD_MENU:
+            case ACTION_STD_CANCEL:            /* Left: reset this period */
+                phase_start(phase, false);
+                break;
+            case ACTION_STD_MENU:              /* Right: skip to the next period */
+                phase_start(phase == FOCUS ? SHORT_BREAK : FOCUS, false);
+                break;
+            case ACTION_STD_QUICKSCREEN:       /* Menu: leave */
                 if (focus_changed)
                     settings_save();
+                FOR_NB_SCREENS(i)
+                    viewportmanager_theme_undo(i, false);
                 return GO_TO_PREVIOUS;
+            case ACTION_STD_CONTEXT:           /* long press of Play */
+                if (focus_changed)
+                    settings_save();
+                focus_changed = false;
+                pomodoro_settings_run();
+                lcd_setfont(FONT_UI);
+                if (!running)
+                    paused_left = phase_ticks();   /* a new length applies */
+                break;
         }
     }
 }

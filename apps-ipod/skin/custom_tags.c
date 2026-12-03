@@ -37,6 +37,24 @@ static const struct tag_info custom_tags[] =
     /* True while Scrub has the wheel moving the play position, for a theme
      * to draw its scrubber; the progress tags already show the target. */
     TAG(SKIN_TOKEN_SCRUBBING,          "ms", "",     SKIN_REFRESH_DYNAMIC),
+    /* The Pomodoro timer's time left ("12:30"), empty unless a timer is
+     * running or paused part-way; %bpp is true while that timer is paused. */
+    TAG(SKIN_TOKEN_POMODORO_TIME,      "bpm", "",    SKIN_REFRESH_DYNAMIC),
+    TAG(SKIN_TOKEN_POMODORO_PAUSED,    "bpp", "",    SKIN_REFRESH_DYNAMIC),
+    /* USB Mode in words: Disk, Charge or Drive Only. */
+    TAG(SKIN_TOKEN_USB_MODE_NAME,      "Um", "",     SKIN_REFRESH_DYNAMIC),
+    /* The Quick Screen's state: the highlighted box as the %QT/%QL/%QR/%QB
+     * slot (0 top, 1 left, 2 right, 3 bottom; empty outside grid mode), the
+     * mode (0 normal, 1 grid, 2 moving a box) and the page (0 or 1). The
+     * four %Qg tags give a box's setting as 0 to 100 when it has a range,
+     * and are empty when it has none. */
+    TAG(SKIN_TOKEN_QS_HIGHLIGHT,       "Qh", "",     SKIN_REFRESH_DYNAMIC),
+    TAG(SKIN_TOKEN_QS_MODE,            "Qm", "",     SKIN_REFRESH_DYNAMIC),
+    TAG(SKIN_TOKEN_QS_PAGE,            "Qp", "",     SKIN_REFRESH_DYNAMIC),
+    TAG(SKIN_TOKEN_QS_RANGE_TOP,       "Qgt", "",    SKIN_REFRESH_DYNAMIC),
+    TAG(SKIN_TOKEN_QS_RANGE_LEFT,      "Qgl", "",    SKIN_REFRESH_DYNAMIC),
+    TAG(SKIN_TOKEN_QS_RANGE_RIGHT,     "Qgr", "",    SKIN_REFRESH_DYNAMIC),
+    TAG(SKIN_TOKEN_QS_RANGE_BOTTOM,    "Qgb", "",    SKIN_REFRESH_DYNAMIC),
     /* The wrap argument is lowercase 's' for the same reason as the filter
      * chain after it: upstream's 'S' would make the arguments past it
      * reachable only by also writing wrap or nowrap.

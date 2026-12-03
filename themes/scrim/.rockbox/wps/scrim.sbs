@@ -36,7 +36,7 @@
 %?and(%LH,%if(%ft(themes/scrim.preferences,album header:),!=,off))<%?and(%LD,%if(%ft(themes/scrim.preferences,episode notes:),!=,off))<%dr(5,40,310,58,ffffff,-,3,6)|%dr(5,40,310,70,ffffff,-,3,6)>>
 #
 # Quick settings boxes
-%?if(%cs,=,10)<%?if(%QL,!=,ERR)<%dr(12,62,144,72,ffffff,-,3,10)>%?if(%QT,!=,ERR)<%dr(164,62,144,72,ffffff,-,3,10)>%?if(%QR,!=,ERR)<%dr(12,142,144,72,ffffff,-,3,10)>%?if(%QB,!=,ERR)<%dr(164,142,144,72,ffffff,-,3,10)>>
+%?if(%cs,=,10)<%?if(%QL,!=,ERR)<%dr(12,46,144,72,ffffff,-,3,10)%?if(%Qh,=,1)<%?if(%Qm,=,2)<%dr(12,46,144,72,ffffff,-,13,10)|%dr(12,46,144,72,ffffff,-,8,10)>>>%?if(%QT,!=,ERR)<%dr(164,46,144,72,ffffff,-,3,10)%?if(%Qh,=,0)<%?if(%Qm,=,2)<%dr(164,46,144,72,ffffff,-,13,10)|%dr(164,46,144,72,ffffff,-,8,10)>>>%?if(%QR,!=,ERR)<%dr(12,124,144,72,ffffff,-,3,10)%?if(%Qh,=,2)<%?if(%Qm,=,2)<%dr(12,124,144,72,ffffff,-,13,10)|%dr(12,124,144,72,ffffff,-,8,10)>>>%?if(%QB,!=,ERR)<%dr(164,124,144,72,ffffff,-,3,10)%?if(%Qh,=,3)<%?if(%Qm,=,2)<%dr(164,124,144,72,ffffff,-,13,10)|%dr(164,124,144,72,ffffff,-,8,10)>>>%dr(0,216,320,24,ffffff,-,12)%?if(%Qp,=,0)<%dr(152,206,7,7,ffffff,-,15,3)%dr(167,206,7,7,ffffff,-,5,3)|%dr(152,206,7,7,ffffff,-,5,3)%dr(167,206,7,7,ffffff,-,15,3)>>
 #
 #--- Foreground layer ---#
 #
@@ -45,12 +45,12 @@
 %V(0,0,-,-,-)
 #
 # Top bar
-%?mv(3)<%Vd(Volume)|%Vd(Chrome)%?St(battery display)<%Vd(ChromeG)|%Vd(ChromeN)>>
+%?mv(3)<%Vd(Volume)|%Vd(Chrome)%?St(battery display)<%Vd(ChromeG)%?bpm<%Vd(PomoBox)%Vd(PomoText)>|%Vd(ChromeN)>>
 #
 # Quick settings. Cover Flow's %VI rides this line because a conditional
 # that flips clears its line's rect, and so does the shorter list a podcast's
 # episodes take for their notes.
-%?if(%cs,=,10)<%?if(%QL,!=,ERR)<%Vd(QuickL)>%?if(%QT,!=,ERR)<%Vd(QuickT)>%?if(%QR,!=,ERR)<%Vd(QuickR)>%?if(%QB,!=,ERR)<%Vd(QuickB)>>%?if(%cs,=,22)<%VI(covers)>%?and(%LD,%if(%ft(themes/scrim.preferences,episode notes:),!=,off))<%Vd(Notes)%VI(notes)>%?Ld<%VI(art)>%?and(%LH,%if(%ft(themes/scrim.preferences,album header:),!=,off))<%?and(%LD,%if(%ft(themes/scrim.preferences,episode notes:),!=,off))<%Vd(ShowHead)%VI(shownotes)|%Vd(AlbumHead)%VI(album)>>
+%?if(%cs,=,10)<%?if(%QL,!=,ERR)<%Vd(QuickL)%?Qgl<%Vd(QuickLg)>>%?if(%QT,!=,ERR)<%Vd(QuickT)%?Qgt<%Vd(QuickTg)>>%?if(%QR,!=,ERR)<%Vd(QuickR)%?Qgr<%Vd(QuickRg)>>%?if(%QB,!=,ERR)<%Vd(QuickB)%?Qgb<%Vd(QuickBg)>>%Vd(QFootL)%Vd(QFootC)%Vd(QFootR)>%?if(%cs,=,22)<%VI(covers)>%?and(%LD,%if(%ft(themes/scrim.preferences,episode notes:),!=,off))<%Vd(Notes)%VI(notes)>%?Ld<%VI(art)>%?and(%LH,%if(%ft(themes/scrim.preferences,album header:),!=,off))<%?and(%LD,%if(%ft(themes/scrim.preferences,episode notes:),!=,off))<%Vd(ShowHead)%VI(shownotes)|%Vd(AlbumHead)%VI(album)>>
 #
 # Setup rows
 %Lb(Rows,300,30,-,48)
@@ -76,6 +76,13 @@
 %ar%?cf<%cH:%cM|%cl:%cM %cP>
 %Vl(ChromeN,162,8,118,24,1)%Vf(000000)
 %ar%?cf<%cH:%cM|%cl:%cM %cP>  %bl%%
+#
+# - Pomodoro time, boxed, between the title and the time (dashed while paused).
+#   Shown with the graphic battery display only: the numeric one widens the time.
+%Vl(PomoBox,148,6,60,26,1)%Vf(000000)
+%?bpp<%dr(0,0,60,1,000000,-,7)%dr(0,25,60,1,000000,-,7)%dr(0,0,1,26,000000,-,7)%dr(59,0,1,26,000000,-,7)|%dr(0,0,60,1)%dr(0,25,60,1)%dr(0,0,1,26)%dr(59,0,1,26)>
+%Vl(PomoText,148,8,60,24,1)%Vf(000000)
+%ac%bpm
 #
 # List viewport
 %Vi(-,10,46,300,184,-)
@@ -214,44 +221,54 @@
 # Quick settings boxes
 #
 # - Left
-%Vl(QuickL,20,72,24,24,2)%Vf(!ffffff)
-à
-%Vl(QuickL,50,75,98,20,3)%Vf(!ffffff)
+%Vl(QuickL,22,59,130,20,3)%?and(%if(%QL,=,%Sx(Pomodoro)),%if(%Ql,=,%Sx(Off)))<%Vf(888888)|%Vf(!ffffff)>
 %s%QL
-%Vl(QuickL,20,100,24,24,2)%Vf(!ffffff)
+%Vl(QuickL,20,84,24,24,2)%?and(%if(%QL,=,%Sx(Pomodoro)),%if(%Ql,=,%Sx(Off)))<%Vf(888888)|%Vf(!ffffff)>
 %sel(%QL,%Sx(Shuffle),H,%Sx(Repeat),J,%Sx(Volume),O,%Sx(Brightness),Å,%Sx(Backlight),Ë,%Sx(Equalizer),P,%Sx(Enable EQ),P,%Sx(Bass),R,%Sx(Treble),R,%Sx(Balance),R,%Sx(Stereo Width),R,%Sx(Crossfeed),R,%Sx(Replaygain Type),R,%Sx(Pre-amp),R,%Sx(Show Track Info),©,%sel(%Ql,%Sx(Yes),É,%Sx(No),É,%Sx(On),É,%Sx(Off),É,Í))
-%Vl(QuickL,50,103,98,20,-)%Vf(!ffffff)
+%Vl(QuickL,50,87,98,20,-)%?and(%if(%QL,=,%Sx(Pomodoro)),%if(%Ql,=,%Sx(Off)))<%Vf(888888)|%Vf(!ffffff)>
 %s%Ql
 #
 # - Up
-%Vl(QuickT,172,72,24,24,2)%Vf(!ffffff)
-Ý
-%Vl(QuickT,202,75,98,20,3)%Vf(!ffffff)
+%Vl(QuickT,174,59,130,20,3)%?and(%if(%QT,=,%Sx(Pomodoro)),%if(%Qt,=,%Sx(Off)))<%Vf(888888)|%Vf(!ffffff)>
 %s%QT
-%Vl(QuickT,172,100,24,24,2)%Vf(!ffffff)
+%Vl(QuickT,172,84,24,24,2)%?and(%if(%QT,=,%Sx(Pomodoro)),%if(%Qt,=,%Sx(Off)))<%Vf(888888)|%Vf(!ffffff)>
 %sel(%QT,%Sx(Shuffle),H,%Sx(Repeat),J,%Sx(Volume),O,%Sx(Brightness),Å,%Sx(Backlight),Ë,%Sx(Equalizer),P,%Sx(Enable EQ),P,%Sx(Bass),R,%Sx(Treble),R,%Sx(Balance),R,%Sx(Stereo Width),R,%Sx(Crossfeed),R,%Sx(Replaygain Type),R,%Sx(Pre-amp),R,%Sx(Show Track Info),©,%sel(%Qt,%Sx(Yes),É,%Sx(No),É,%Sx(On),É,%Sx(Off),É,Í))
-%Vl(QuickT,202,103,98,20,-)%Vf(!ffffff)
+%Vl(QuickT,202,87,98,20,-)%?and(%if(%QT,=,%Sx(Pomodoro)),%if(%Qt,=,%Sx(Off)))<%Vf(888888)|%Vf(!ffffff)>
 %s%Qt
 #
 # - Right
-%Vl(QuickR,20,152,24,24,2)%Vf(!ffffff)
-Þ
-%Vl(QuickR,50,155,98,20,3)%Vf(!ffffff)
+%Vl(QuickR,22,137,130,20,3)%?and(%if(%QR,=,%Sx(Pomodoro)),%if(%Qr,=,%Sx(Off)))<%Vf(888888)|%Vf(!ffffff)>
 %s%QR
-%Vl(QuickR,20,180,24,24,2)%Vf(!ffffff)
+%Vl(QuickR,20,162,24,24,2)%?and(%if(%QR,=,%Sx(Pomodoro)),%if(%Qr,=,%Sx(Off)))<%Vf(888888)|%Vf(!ffffff)>
 %sel(%QR,%Sx(Shuffle),H,%Sx(Repeat),J,%Sx(Volume),O,%Sx(Brightness),Å,%Sx(Backlight),Ë,%Sx(Equalizer),P,%Sx(Enable EQ),P,%Sx(Bass),R,%Sx(Treble),R,%Sx(Balance),R,%Sx(Stereo Width),R,%Sx(Crossfeed),R,%Sx(Replaygain Type),R,%Sx(Pre-amp),R,%Sx(Show Track Info),©,%sel(%Qr,%Sx(Yes),É,%Sx(No),É,%Sx(On),É,%Sx(Off),É,Í))
-%Vl(QuickR,50,183,98,20,-)%Vf(!ffffff)
+%Vl(QuickR,50,165,98,20,-)%?and(%if(%QR,=,%Sx(Pomodoro)),%if(%Qr,=,%Sx(Off)))<%Vf(888888)|%Vf(!ffffff)>
 %s%Qr
 #
 # - Down
-%Vl(QuickB,172,152,24,24,2)%Vf(!ffffff)
-ß
-%Vl(QuickB,202,155,98,20,3)%Vf(!ffffff)
+%Vl(QuickB,174,137,130,20,3)%?and(%if(%QB,=,%Sx(Pomodoro)),%if(%Qb,=,%Sx(Off)))<%Vf(888888)|%Vf(!ffffff)>
 %s%QB
-%Vl(QuickB,172,180,24,24,2)%Vf(!ffffff)
+%Vl(QuickB,172,162,24,24,2)%?and(%if(%QB,=,%Sx(Pomodoro)),%if(%Qb,=,%Sx(Off)))<%Vf(888888)|%Vf(!ffffff)>
 %sel(%QB,%Sx(Shuffle),H,%Sx(Repeat),J,%Sx(Volume),O,%Sx(Brightness),Å,%Sx(Backlight),Ë,%Sx(Equalizer),P,%Sx(Enable EQ),P,%Sx(Bass),R,%Sx(Treble),R,%Sx(Balance),R,%Sx(Stereo Width),R,%Sx(Crossfeed),R,%Sx(Replaygain Type),R,%Sx(Pre-amp),R,%Sx(Show Track Info),©,%sel(%Qb,%Sx(Yes),É,%Sx(No),É,%Sx(On),É,%Sx(Off),É,Í))
-%Vl(QuickB,202,183,98,20,-)%Vf(!ffffff)
+%Vl(QuickB,202,165,98,20,-)%?and(%if(%QB,=,%Sx(Pomodoro)),%if(%Qb,=,%Sx(Off)))<%Vf(888888)|%Vf(!ffffff)>
 %s%Qb
+#
+# - Range: the level of a box that has one, as the list rows draw it
+%Vl(QuickLg,108,84,44,24,2)%Vf(!ffffff)
+%sel(%Qgl,0,ø,100,ā,%sel(%ma(%ma(%Qgl,*,8),/,100),0,ù,1,ú,2,û,3,ü,4,ý,5,þ,6,ÿ,7,Ā))
+%Vl(QuickTg,260,84,44,24,2)%Vf(!ffffff)
+%sel(%Qgt,0,ø,100,ā,%sel(%ma(%ma(%Qgt,*,8),/,100),0,ù,1,ú,2,û,3,ü,4,ý,5,þ,6,ÿ,7,Ā))
+%Vl(QuickRg,108,162,44,24,2)%Vf(!ffffff)
+%sel(%Qgr,0,ø,100,ā,%sel(%ma(%ma(%Qgr,*,8),/,100),0,ù,1,ú,2,û,3,ü,4,ý,5,þ,6,ÿ,7,Ā))
+%Vl(QuickBg,260,162,44,24,2)%Vf(!ffffff)
+%sel(%Qgb,0,ø,100,ā,%sel(%ma(%ma(%Qgb,*,8),/,100),0,ù,1,ú,2,û,3,ü,4,ý,5,þ,6,ÿ,7,Ā))
+#
+# - Footer: what the wheel sets, the USB mode and the battery
+%Vl(QFootL,10,218,100,22,1)%Vf(000000)
+Vol %pv dB
+%Vl(QFootC,110,218,100,22,1)%Vf(000000)
+%ac%?Um<USB: %Um>
+%Vl(QFootR,210,218,100,22,1)%Vf(000000)
+%arBatt %bl%%
 #
 # A podcast episode's notes, two lines, scrolled up through when they do
 # not fit

@@ -19,6 +19,7 @@
 #include "system/volume.h"
 #include "sound.h"
 #include "input/action.h"
+#include "button.h"
 #include "settings/settings_list.h"
 #include "lang.h"
 #include "playlist/playlist.h"
@@ -352,55 +353,241 @@ static void talk_qs_option(const struct settings_list *opt, bool enqueue)
     option_talk_value(opt, option_value_as_int(opt), enqueue);
 }
 
-/*
- * Does the actions associated to the given button if any
- *  - qs : the quickscreen
- *  - button : the key we are going to analyse
- * returns : true if the button corresponded to an action, false otherwise
- */
-static bool gui_quickscreen_do_button(struct gui_quickscreen * qs, int button,
-                                      enum quickscreen_item *item_out)
+/* What is on screen: one page of QUICKSCREEN_ITEM_COUNT boxes out of
+ * QUICKSCREEN_SLOTS kept. The skin tokens read these through the functions
+ * below, so they live here and not in struct gui_quickscreen. */
+static int qs_mode, qs_page, qs_nav;     /* qs_nav: 0 to QUICKSCREEN_SLOTS - 1 */
+static long qs_idle_end, qs_entered;
+static int qs_held;                      /* a button taken once, ignored till let go */
+static const struct settings_list *qs_undo[QUICKSCREEN_SLOTS];
+
+/* The order the wheel walks a page: the grid read left to right, top down */
+static const int8_t qs_nav_slot[QUICKSCREEN_ITEM_COUNT] = {
+    QUICKSCREEN_LEFT, QUICKSCREEN_TOP, QUICKSCREEN_RIGHT, QUICKSCREEN_BOTTOM };
+
+#define QS_GRID_IDLE (5 * HZ)    /* grid mode gives the wheel back to volume */
+#define QS_ENTRY_GRACE (HZ * 3 / 4)  /* a held entry button is not a Leave */
+
+const struct settings_list *quickscreen_visible_item(int slot)
 {
-    int item;
-    bool previous = false;
-    switch(button)
+    return global_settings.qs_items[qs_page * QUICKSCREEN_ITEM_COUNT + slot];
+}
+
+int quickscreen_mode(void)
+{
+    return qs_mode;
+}
+
+int quickscreen_page(void)
+{
+    return qs_page;
+}
+
+int quickscreen_highlight(void)
+{
+    return qs_nav_slot[qs_nav % QUICKSCREEN_ITEM_COUNT];
+}
+
+static int qs_flat(int nav)
+{
+    return nav / QUICKSCREEN_ITEM_COUNT * QUICKSCREEN_ITEM_COUNT
+           + qs_nav_slot[nav % QUICKSCREEN_ITEM_COUNT];
+}
+
+/* Point the boxes at the page on screen. */
+static void qs_load_items(struct gui_quickscreen *qs)
+{
+    qs->volume_item = QUICKSCREEN_ITEM_COUNT;
+    for (int i = 0; i < QUICKSCREEN_ITEM_COUNT; i++)
     {
-        case ACTION_QS_TOP:
-            item = QUICKSCREEN_TOP;
-            break;
+        const struct settings_list *s = quickscreen_visible_item(i);
 
-        case ACTION_QS_LEFT:
-            item = QUICKSCREEN_LEFT;
-            previous = true;
-            break;
+        if (!is_setting_quickscreenable(s))
+            s = NULL;
+        qs->items[i] = s;
+        if (s && s->lang_id == LANG_VOLUME)
+            qs->volume_item = i;
+    }
+}
 
-        case ACTION_QS_DOWN:
-            item = QUICKSCREEN_BOTTOM;
-            previous = true;
-            break;
+/* One Left or Right step on a box. A box with a range stops at its ends and
+ * speeds up while the button is held; any other changes once per press. */
+static bool qs_adjust(struct gui_quickscreen *qs, int item, bool previous)
+{
+    static long last;
+    static int streak;
+    const struct settings_list *s = qs->items[item];
+    bool ranged;
+    int steps = 1;
 
-        case ACTION_QS_RIGHT:
-            item = QUICKSCREEN_RIGHT;
-            break;
+    if (!s)
+        return false;
+    ranged = (s->flags & F_T_MASK) == F_T_INT && !(s->flags & F_CHOICE_SETTING);
+    streak = TIME_BEFORE(current_tick, last + HZ / 3) ? streak + 1 : 1;
+    last = current_tick;
+    if (!ranged && streak > 1)
+        return false;
+    if (ranged)
+        steps = MIN(1 + streak / 8, 10);
 
-        default:
-            return false;
+    for (; steps > 0; steps--)
+    {
+        int before = option_value_as_int(s);
+
+        option_select_next_val(s, previous, true);
+        if (ranged && (previous ? option_value_as_int(s) > before
+                                : option_value_as_int(s) < before))
+        {
+            option_select_next_val(s, !previous, true);   /* it wrapped */
+            break;
+        }
+    }
+    talk_qs_option(s, false);
+    return true;
+}
+
+static void qs_set_nav(struct gui_quickscreen *qs, int nav)
+{
+    qs_nav = nav;
+    qs_page = nav / QUICKSCREEN_ITEM_COUNT;
+    qs_load_items(qs);
+}
+
+/*
+ * What the buttons do in each mode. Normal: Left and Right turn the page,
+ * Select enters grid mode, Menu leaves; the wheel is volume, and held Select
+ * opens Shortcuts (the caller's). Grid: the wheel picks a box, Left and Right
+ * change it, Select or Menu go back, held Select starts moving the box. In
+ * both, Play leaves for Now Playing. Moving: the wheel carries the box through the slots, Select drops it,
+ * Menu puts the order back.
+ *  - changed : set to the box that changed, or left alone
+ *  - redraw : set when the page, mode or picked box changed
+ * returns : true when the button was taken here
+ */
+static bool qs_handle(struct gui_quickscreen *qs, int button, bool *leave,
+                      int *changed, bool *redraw)
+{
+    bool wheel = button == ACTION_QS_VOLUP || button == ACTION_QS_VOLDOWN;
+    int step = button == ACTION_QS_VOLUP ? 1 : QUICKSCREEN_SLOTS - 1;
+    int physical = button == ACTION_QS_DOWN ? BUTTON_PLAY
+                 : button == ACTION_QS_TOP ? BUTTON_MENU
+                 : button == ACTION_QS_LEFT ? BUTTON_LEFT
+                 : button == ACTION_QS_RIGHT ? BUTTON_RIGHT : 0;
+
+    /* A button that changed the mode or the page repeats while it is held:
+     * ignore the repeats, or the mode would flip back at once. */
+    if (physical && physical == qs_held)
+        return true;
+
+    if (button == ACTION_QS_DOWN && qs_mode != QS_MODE_MOVE)
+    {
+        qs->result |= QUICKSCREEN_GOTO_WPS;
+        *leave = true;
+        return true;
     }
 
-    if (qs->items[item] == NULL)
-        return false;
+    switch (qs_mode)
+    {
+        case QS_MODE_NORMAL:
+            if (button == ACTION_QS_LEFT || button == ACTION_QS_RIGHT)
+            {
+                qs_page = (qs_page + (button == ACTION_QS_RIGHT ? 1
+                           : QUICKSCREEN_PAGES - 1)) % QUICKSCREEN_PAGES;
+                qs_held = physical;
+                qs_load_items(qs);
+                *redraw = true;
+                return true;
+            }
+            if (button == ACTION_STD_CANCEL)
+            {
+                /* Select enters grid mode on release, so a tap that opened
+                 * this screen must not count */
+                if (TIME_BEFORE(current_tick, qs_entered + QS_ENTRY_GRACE))
+                    return true;
+                qs_mode = QS_MODE_GRID;
+                /* The box last picked on this page, else its first */
+                if (qs_nav / QUICKSCREEN_ITEM_COUNT != qs_page)
+                    qs_nav = qs_page * QUICKSCREEN_ITEM_COUNT;
+                qs_held = physical;
+                *redraw = true;
+                return true;
+            }
+            if (button == ACTION_QS_TOP)
+            {
+                if (TIME_AFTER(current_tick, qs_entered + QS_ENTRY_GRACE))
+                    *leave = true;
+                return true;
+            }
+            return false;
 
-    option_select_next_val(qs->items[item], previous, true);
-    talk_qs_option(qs->items[item], false);
-    *item_out = item;
-    return true;
+        case QS_MODE_GRID:
+            if (wheel)
+            {
+                qs_set_nav(qs, (qs_nav + step) % QUICKSCREEN_SLOTS);
+                *redraw = true;
+                return true;
+            }
+            if (button == ACTION_QS_LEFT || button == ACTION_QS_RIGHT)
+            {
+                int item = qs_nav_slot[qs_nav % QUICKSCREEN_ITEM_COUNT];
+
+                if (qs_adjust(qs, item, button == ACTION_QS_LEFT))
+                    *changed = item;
+                return true;
+            }
+            if (button == ACTION_QS_TOP || button == ACTION_STD_CANCEL)
+            {
+                qs_mode = QS_MODE_NORMAL;
+                qs_held = physical;
+                *redraw = true;
+                return true;
+            }
+            if (button == ACTION_STD_CONTEXT)
+            {
+                memcpy(qs_undo, global_settings.qs_items, sizeof(qs_undo));
+                qs_mode = QS_MODE_MOVE;
+                *redraw = true;
+                return true;
+            }
+            return false;
+
+        case QS_MODE_MOVE:
+            if (wheel)
+            {
+                int to = (qs_nav + step) % QUICKSCREEN_SLOTS;
+                const struct settings_list *tmp =
+                    global_settings.qs_items[qs_flat(qs_nav)];
+
+                global_settings.qs_items[qs_flat(qs_nav)] =
+                    global_settings.qs_items[qs_flat(to)];
+                global_settings.qs_items[qs_flat(to)] = tmp;
+                qs_set_nav(qs, to);
+                qs->result |= QUICKSCREEN_CHANGED;
+                *redraw = true;
+            }
+            else if (button == ACTION_STD_CANCEL)   /* Select: drop it here */
+            {
+                qs_mode = QS_MODE_GRID;
+                *redraw = true;
+            }
+            else if (button == ACTION_QS_TOP)       /* Menu: put it all back */
+            {
+                memcpy(global_settings.qs_items, qs_undo, sizeof(qs_undo));
+                qs_held = physical;
+                qs_mode = QS_MODE_GRID;
+                qs_load_items(qs);
+                *redraw = true;
+            }
+            /* every other button is ignored while a box is moving */
+            return true;
+    }
+    return false;
 }
 
 
 static int gui_syncquickscreen_run(struct gui_quickscreen * qs, int button_enter, bool *usb)
 {
     int button;
-    enum quickscreen_item changed;
     /* To quit we need either :
      *  - a second press on the button that made us enter
      *  - an action taken while pressing the enter button,
@@ -434,6 +621,9 @@ static int gui_syncquickscreen_run(struct gui_quickscreen * qs, int button_enter
         talk_qs_option(qs->items[QUICKSCREEN_RIGHT], true);
 
     while (true) {
+        int changed = -1;
+        bool leave = false, redraw = false, handled = false;
+
         button = get_action(CONTEXT_QUICKSCREEN, HZ/5);
         /* The USB screen runs inside the handler, so the quickscreen has to
          * take itself down first -- otherwise it is still the current
@@ -444,11 +634,31 @@ static int gui_syncquickscreen_run(struct gui_quickscreen * qs, int button_enter
             *usb = true;
             return qs->result | QUICKSCREEN_IN_USB;
         }
-        if (gui_quickscreen_do_button(qs, button, &changed))
+        /* A button taken once stays ignored while it is held, and is let go of
+         * on the first idle pass after it is released: its release raises no
+         * action of its own, so only here can that be seen. */
+        if (button == ACTION_NONE && qs_held && !(button_status() & qs_held))
+            qs_held = 0;
+
+        if (button != ACTION_NONE)
+            qs_idle_end = current_tick + QS_GRID_IDLE;
+        else if (qs_mode == QS_MODE_GRID && TIME_AFTER(current_tick, qs_idle_end))
         {
-            qs->result |= QUICKSCREEN_CHANGED;
-            can_quit = true;
-            quickscreen_update(qs, changed);
+            qs_mode = QS_MODE_NORMAL;       /* the wheel is volume again */
+            redraw = true;
+        }
+
+        if (qs_handle(qs, button, &leave, &changed, &redraw))
+        {
+            if (leave)
+                break;
+            if (changed >= 0)
+            {
+                qs->result |= QUICKSCREEN_CHANGED;
+                can_quit = true;
+                quickscreen_update(qs, changed);
+            }
+            handled = true;
         }
         else if (button == button_enter)
             can_quit = true;
@@ -474,11 +684,20 @@ static int gui_syncquickscreen_run(struct gui_quickscreen * qs, int button_enter
             qs->result |= QUICKSCREEN_GOTO_SHORTCUTS_MENU;
             break;
         }
-        if ((button == button_enter) && can_quit)
-            break;
+        if (redraw)
+        {
+            FOR_NB_SCREENS(i)
+                gui_quickscreen_draw(qs, i);
+        }
 
-        if (button == ACTION_STD_CANCEL)
-            break;
+        if (!handled)
+        {
+            if ((button == button_enter) && can_quit)
+                break;
+
+            if (button == ACTION_STD_CANCEL)
+                break;
+        }
 
         /* A base skin may show a setting this screen just changed -- shuffle,
          * repeat, a brightness slider. Bypass the status bar's update_delay so
@@ -499,38 +718,47 @@ static int gui_syncquickscreen_run(struct gui_quickscreen * qs, int button_enter
 int quick_screen_quick(int button_enter)
 {
     struct gui_quickscreen qs;
-    int before[QUICKSCREEN_ITEM_COUNT];
+    int before[QUICKSCREEN_SLOTS];
     bool usb = false;
 
-    qs.volume_item = QUICKSCREEN_ITEM_COUNT;
+    qs_mode = QS_MODE_NORMAL;
+    qs_page = 0;
+    qs_nav = 0;
+    qs_entered = current_tick;
+    qs_idle_end = current_tick + QS_GRID_IDLE;
+    qs_held = (button_status() & BUTTON_MENU) ? BUTTON_MENU : 0;
+    qs_load_items(&qs);
 
-    for (int i = 0; i < QUICKSCREEN_ITEM_COUNT; ++i)
+    /* Every box on every page, so a change on the other page is marked too */
+    for (int i = 0; i < QUICKSCREEN_SLOTS; ++i)
     {
-        qs.items[i] = global_settings.qs_items[i];
+        const struct settings_list *s = global_settings.qs_items[i];
 
-        if (!is_setting_quickscreenable(qs.items[i]))
-            qs.items[i] = NULL;
-        else if (qs.items[i])
-        {
-            before[i] = option_value_as_int(qs.items[i]);
-            if (qs.items[i]->lang_id == LANG_VOLUME)
-                qs.volume_item = i;
-        }
+        before[i] = is_setting_quickscreenable(s) && s
+                    ? option_value_as_int(s) : 0;
     }
 
     int ret = gui_syncquickscreen_run(&qs, button_enter, &usb);
+    qs_mode = QS_MODE_NORMAL;
     if (ret & QUICKSCREEN_CHANGED)
     {
         /* As option_screen() does: a theme setting moved here belongs in the
          * theme's overlay, or the next theme load discards it. Once per
          * setting at the end, not per press, since each mark is a write. */
-        for (int i = 0; i < QUICKSCREEN_ITEM_COUNT; ++i)
-            if (qs.items[i] && option_value_as_int(qs.items[i]) != before[i])
-                settings_mark_user_tweak(qs.items[i]);
+        for (int i = 0; i < QUICKSCREEN_SLOTS; ++i)
+        {
+            const struct settings_list *s = global_settings.qs_items[i];
+
+            if (s && is_setting_quickscreenable(s)
+                && option_value_as_int(s) != before[i])
+                settings_mark_user_tweak(s);
+        }
         settings_save();
     }
     if (usb)
         return QUICKSCREEN_IN_USB;
+    if (ret & QUICKSCREEN_GOTO_WPS)
+        return QUICKSCREEN_GOTO_WPS;
     return ret & QUICKSCREEN_GOTO_SHORTCUTS_MENU ? QUICKSCREEN_GOTO_SHORTCUTS_MENU :
                                                    QUICKSCREEN_OK;
 }
