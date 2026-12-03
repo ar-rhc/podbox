@@ -55,8 +55,13 @@ static long last_command;
 
 /* ---- receive ---- */
 
+/* Counters the heartbeat prints: bytes the USB driver handed over, lines run,
+ * and whether the thread is looping. */
+unsigned remote_rx_bytes, remote_lines, remote_loops;
+
 static void rx_hook(const unsigned char *data, int length)
 {
+    remote_rx_bytes += length;
     for (int i = 0; i < length; i++)
     {
         unsigned next = (ring_head + 1) % RING_SIZE;
@@ -517,6 +522,7 @@ static void remote_thread(void)
 
     for (;;)
     {
+        remote_loops++;
         if (!live_log_on())
         {
             put_abort();
@@ -556,7 +562,10 @@ static void remote_thread(void)
         {
             line[used] = '\0';
             if (used)
+            {
+                remote_lines++;
                 run_line(line);
+            }
         }
         used = 0;
     }

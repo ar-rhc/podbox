@@ -101,6 +101,8 @@ void live_log(const char *fmt, ...)
 
 static long heartbeat_stack[768];
 
+extern unsigned remote_rx_bytes, remote_lines, remote_loops;
+
 static void heartbeat_thread(void)
 {
     for (;;)
@@ -108,9 +110,10 @@ static void heartbeat_thread(void)
         sleep(HZ * 2);
         /* btemp_mv is the raw battery thermistor reading: use it as a trend,
          * not as degrees. */
-        live_log("hb batt=%d charger=%d cpu_hz=%ld batt_mv=%d btemp_mv=%u",
+        live_log("hb batt=%d charger=%d cpu_hz=%ld batt_mv=%d btemp_mv=%u rx=%u lines=%u loops=%u",
                  battery_level(), charger_inserted() ? 1 : 0, cpu_frequency,
-                 battery_voltage(), (unsigned)adc_read_millivolts(ADC_BATTEMP));
+                 battery_voltage(), (unsigned)adc_read_millivolts(ADC_BATTEMP),
+                 remote_rx_bytes, remote_lines, remote_loops);
     }
 }
 
