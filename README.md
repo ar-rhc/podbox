@@ -1299,7 +1299,10 @@ play, pause, next, previous, volume, the library and a few settings.
   Run it with `uv run --with pyserial python3 tools/podctl.py ...`.
 - `tools/podui.py` is a control page for the same: open `http://127.0.0.1:8766/` after
   starting it. Now playing, buttons, the library and the switches.
-- `Settings > Features` turns Videos and Arcade on or off. Select flips a row.
+- `Settings > Features > Mods` lists data packs found in `/Mods/<name>/` (a `mod.cfg` with `name:`,
+  `kind:` and `version:` lines). Select turns one on or off. Mods are data only, never code, and
+  nothing reads the folder at start-up. `podctl.py mods` lists them, `mod <folder> on|off` switches one.
+- `Settings > Features` turns Videos, Arcade and Pomodoro on or off. Select flips a row.
 - `set` changes only a short list of settings: `usb-dac` (USB Sound Card, applies after
   a reboot), `feature videos` and `feature arcade`.
 - Needs the player's own volume range; a dock connected at the same time refuses `lib`.

@@ -4,6 +4,7 @@
   podctl.py ping | status | reboot
   podctl.py lib reset | count <type> | name <type> <first> <n> | select <type> <index> | up <type>
                                     (types: 1 playlist 2 artist 3 album 4 genre 5 track)
+  podctl.py mods | mod <folder> on|off
   podctl.py settings | setting <name> | set <name> <value>
   podctl.py now | play | pause | toggle | next | prev | vol <steps>
   podctl.py key menu [n]            press a key: menu select play left right up down
@@ -36,8 +37,8 @@ def main(a, link=None):
     c = a[0]
     if c in ("ping", "status", "reboot", "now", "play", "pause", "toggle", "next", "prev"):
         print(link.cmd(c))
-    elif c == "settings":
-        print(link.cmd("settings"))
+    elif c in ("settings", "mods"):
+        print(link.cmd(c))
         while True:
             try:
                 l = link.replies.get(timeout=1)
@@ -55,6 +56,8 @@ def main(a, link=None):
             except queue.Empty:
                 break
             print(first)
+    elif c == "mod":
+        print(link.cmd("mod " + " ".join(a[1:])))
     elif c == "setting":
         print(link.cmd("setting " + " ".join(a[1:])))
     elif c == "set":

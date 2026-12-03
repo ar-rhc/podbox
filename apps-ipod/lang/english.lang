@@ -29093,3 +29093,17 @@
     *: "Chime Volume"
   </voice>
 </phrase>
+<phrase>
+  id: LANG_MODS
+  desc: Settings > Features: data packs in the Mods folder
+  user: core
+  <source>
+    *: "Mods"
+  </source>
+  <dest>
+    *: "Mods"
+  </dest>
+  <voice>
+    *: "Mods"
+  </voice>
+</phrase>

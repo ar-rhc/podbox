@@ -14,6 +14,7 @@
 #include <limits.h>
 #include <string.h>
 #include "config.h"
+#include "system/mods.h"
 #include "lang.h"
 #include "kernel.h"
 #include "input/action.h"
@@ -1326,9 +1327,11 @@ MENUITEM_SETTING(pomo_volume_item, &global_settings.pomo_volume, NULL);
 MAKE_MENU(pomodoro_settings_menu, ID2P(LANG_POMODORO_SETTINGS), 0, Icon_NOICON,
           &pomo_focus_item, &pomo_short_item, &pomo_long_item,
           &pomo_chime_item, &pomo_volume_item);
+MENUITEM_FUNCTION(mods_item, 0, ID2P(LANG_MODS), mods_screen, NULL,
+                  Icon_NOICON);
 MAKE_MENU(features_menu, ID2P(LANG_FEATURES), 0, Icon_NOICON,
           &feature_videos_item, &feature_arcade_item, &feature_pomodoro_item,
-          &pomodoro_settings_menu);
+          &pomodoro_settings_menu, &mods_item);
 
 /* See the note where usb_menu is defined: this is built last because it
    gathers menus defined above it. */

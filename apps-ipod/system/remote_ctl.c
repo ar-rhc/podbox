@@ -27,6 +27,7 @@
 #include "usbstack/usb_serial.h"
 #include "system/live_log.h"
 #include "system/volume.h"
+#include "system/mods.h"
 #include "metadata.h"
 #ifdef IPOD_ACCESSORY_PROTOCOL
 #include "iap/iap-core.h"
@@ -658,6 +659,34 @@ static void cmd_lib(char *arg)
 }
 #endif
 
+/* mods | mod <folder> on|off: the data packs in /Mods */
+static void cmd_mods(char *arg, bool set)
+{
+    static struct mod list[MODS_MAX];
+    int n = mods_scan(list, MODS_MAX);
+
+    if (set)
+    {
+        char *state = strrchr(arg, ' ');
+        bool ok = false;
+
+        if (state)
+        {
+            *state++ = '\0';
+            for (int i = 0; i < n; i++)
+                if (!strcmp(list[i].dir, arg)
+                    && (!strcmp(state, "on") || !strcmp(state, "off")))
+                    ok = mods_set_enabled(arg, !strcmp(state, "on"));
+        }
+        reply(ok ? "ok" : "err no such mod or value");
+        return;
+    }
+    for (int i = 0; i < n; i++)
+        reply("mod %s\t%s\t%s\t%s\t%s", list[i].dir, list[i].name,
+              list[i].kind, list[i].version, list[i].enabled ? "on" : "off");
+    reply("end");
+}
+
 static void run_line(char *l)
 {
     char *arg = strchr(l, ' ');
@@ -690,6 +719,10 @@ static void run_line(char *l)
     else if (!strcmp(l, "lib"))
         cmd_lib(arg);
 #endif
+    else if (!strcmp(l, "mods"))
+        cmd_mods(arg, false);
+    else if (!strcmp(l, "mod"))
+        cmd_mods(arg, true);
     else if (!strcmp(l, "settings"))
         cmd_settings();
     else if (!strcmp(l, "setting"))

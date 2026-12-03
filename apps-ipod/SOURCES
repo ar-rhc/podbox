@@ -217,6 +217,7 @@ games/arcade/shell_store.c
 games/arcade/shell_font.c
 games/arcade/shelf.c
 screens/pomodoro.c
+system/mods.c
 games/arcade/vm.c
 games/arcade/gc.c
 games/arcade/loader.c
