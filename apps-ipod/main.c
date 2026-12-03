@@ -17,6 +17,7 @@
 #include "disk.h"
 #include "file_internal.h"
 #include "lcd.h"
+#include "fixedpoint.h"
 #include "rtc.h"
 #include "general.h"
 #include "debug.h"
@@ -75,7 +76,6 @@
 #include "eeprom_settings.h"
 #include "draw/icon.h"
 #include "draw/viewport.h"
-#include "draw/progress_bar.h"
 #include "skin/skin_albumart_color.h"
 #include "skin/skin_engine.h"
 #include "skin/statusbar_skinned.h"
@@ -188,12 +188,12 @@ int main(void)
     root_menu();
 }
 
-/* The boot screen: a progress bar with a caption underneath, on a flat
- * background. Every stage of boot that has something to say redraws the whole
+/* The boot screen: a progress ring with an electron orbiting it and a caption
+ * underneath, on a flat background. Every stage of boot that has something to say redraws the whole
  * thing rather than overlaying a splash, so nothing has to be undone
  * afterwards.
  *
- * The bar is the part that always works. A caption needs the theme's font,
+ * The ring is the part that always works. A caption needs the theme's font,
  * the font needs the disk, and the disk can be busy serving a USB host for
  * the whole of boot -- so on a cabled boot the bar may be the only thing that
  * moves. It is driven by boot_progress() below rather than by the captions.
@@ -207,15 +207,19 @@ int main(void)
  * this after that point jumps into whatever was laid over it. Errors keep
  * using splash() -- they can happen at any time, and the fatal ones (no disk,
  * no partition) print diagnostics and never reach a normal screen anyway. */
-#define BOOT_BAR_W      160
-#define BOOT_BAR_H        7
-#define BOOT_BAR_X      ((LCD_WIDTH - BOOT_BAR_W) / 2)
-/* The bar alone is centred, with the caption hanging below it, rather than the
- * two centred as a pair: the bar is the thing the eye tracks, and it must not
- * move the moment a caption appears under it. */
-#define BOOT_BAR_Y      ((LCD_HEIGHT - BOOT_BAR_H) / 2)
-#define BOOT_CAPTION_PAD 10                             /* bar to caption gap */
-#define BOOT_CAPTION_Y  (BOOT_BAR_Y + BOOT_BAR_H + BOOT_CAPTION_PAD)
+#define BOOT_RING_R     (LCD_HEIGHT / 4)                /* ring radius */
+#define BOOT_RING_T     3                               /* half the thickness */
+#define BOOT_RING_CX    (LCD_WIDTH / 2)
+/* Above centre, so the caption can hang below the ring without the pair
+ * sitting low on the screen. */
+#define BOOT_RING_CY    (LCD_HEIGHT / 2 - 14)
+#define BOOT_DOT_R      (BOOT_RING_R * 3 / 8)           /* centre button */
+#define BOOT_ELECTRON_R 6
+#define BOOT_CAPTION_PAD 14                             /* ring to caption gap */
+#define BOOT_CAPTION_Y  (BOOT_RING_CY + BOOT_RING_R + BOOT_RING_T \
+                         + BOOT_CAPTION_PAD)
+/* One orbit of the electron takes this many ticks. */
+#define BOOT_ORBIT_TICKS HZ
 
 /* A colour set. The background fills the screen, the caption draws in `fg` and
  * the progress bar in `accent`. Nothing else is on screen, so a set has to
@@ -371,6 +375,80 @@ static void boot_viewport(struct viewport *vp)
     vp->fg_pattern = boot_palette()->fg;
 }
 
+/* A filled disc, one hline per row. */
+static void boot_disc(struct screen *screen, int cx, int cy, int r) INIT_ATTR;
+static void boot_disc(struct screen *screen, int cx, int cy, int r)
+{
+    for (int dy = -r; dy <= r; dy++)
+    {
+        int dx = r;
+        while (dx * dx + dy * dy > r * r)
+            dx--;
+        screen->hline(cx - dx, cx + dx, cy + dy);
+    }
+}
+
+/* A point on the ring, `deg` degrees clockwise from the top. */
+static void boot_ring_point(int deg, int radius, int *x, int *y) INIT_ATTR;
+static void boot_ring_point(int deg, int radius, int *x, int *y)
+{
+    *x = BOOT_RING_CX + ((radius * fp14_sin(deg)) >> 14);
+    *y = BOOT_RING_CY - ((radius * fp14_cos(deg)) >> 14);
+}
+
+/* The ring's arc from the top clockwise, `deg` degrees of it. Overlapping
+ * discs rather than pixels along the circle, so a thick arc has no gaps. */
+static void boot_arc(struct screen *screen, int deg) INIT_ATTR;
+static void boot_arc(struct screen *screen, int deg)
+{
+    for (int a = 0; a <= deg; a++)
+    {
+        int x, y;
+        boot_ring_point(a, BOOT_RING_R, &x, &y);
+        boot_disc(screen, x, y, BOOT_RING_T);
+    }
+}
+
+/* The ring itself, in the viewport's current colours: a dim track, the
+ * progress arc over it, the centre button, and the electron. The electron is
+ * driven by the tick count, so it orbits at one speed however often the screen
+ * is repainted -- a repaint only moves it to where it should be by now. */
+static void boot_ring(struct screen *screen, struct viewport *vp, int step,
+                      int total) INIT_ATTR;
+static void boot_ring(struct screen *screen, struct viewport *vp, int step,
+                      int total)
+{
+    const struct boot_palette *pal = boot_palette();
+    unsigned track = LCD_RGBPACK(
+        (RGB_UNPACK_RED(pal->bg) * 3 + RGB_UNPACK_RED(pal->accent)) / 4,
+        (RGB_UNPACK_GREEN(pal->bg) * 3 + RGB_UNPACK_GREEN(pal->accent)) / 4,
+        (RGB_UNPACK_BLUE(pal->bg) * 3 + RGB_UNPACK_BLUE(pal->accent)) / 4);
+    int x, y;
+
+    vp->fg_pattern = track;
+    boot_arc(screen, 359);
+
+    vp->fg_pattern = pal->accent;
+    boot_arc(screen, total > 0 ? 359 * MIN(step, total) / total : 0);
+
+    vp->fg_pattern = pal->fg;
+    boot_disc(screen, BOOT_RING_CX, BOOT_RING_CY, BOOT_DOT_R);
+
+    boot_ring_point((int)((current_tick % BOOT_ORBIT_TICKS) * 360
+                          / BOOT_ORBIT_TICKS), BOOT_RING_R, &x, &y);
+    boot_disc(screen, x, y, BOOT_ELECTRON_R);
+}
+
+/* One mutex covers every paint of the boot screen, so the animation thread and
+ * the boot code take turns on the LCD. step/total are what the thread repaints
+ * with: the last progress the boot code reported. */
+static struct mutex boot_lcd_mtx;
+static int boot_step_now, boot_total_now;
+static volatile bool boot_anim_run;
+static unsigned int boot_anim_id;
+static bool boot_anim_started;      /* never restarted once stopped */
+static long boot_anim_stack[0x1000 / sizeof(long)];
+
 static void boot_paint(int step, int total) INIT_ATTR;
 static void boot_paint(int step, int total)
 {
@@ -378,6 +456,12 @@ static void boot_paint(int step, int total)
     struct screen *screen = &screens[SCREEN_MAIN];
     struct viewport vp;
     struct viewport *last_vp;
+
+    if (!boot_anim_started)
+        mutex_init(&boot_lcd_mtx);
+    mutex_lock(&boot_lcd_mtx);
+    boot_step_now = step;
+    boot_total_now = total;
 
     lcd_set_background(pal->bg);
     lcd_set_foreground(pal->fg);
@@ -393,37 +477,84 @@ static void boot_paint(int step, int total)
         screen->putsxy((vp.width - tw) / 2, BOOT_CAPTION_Y, boot_caption);
     }
 
-    vp.fg_pattern = pal->accent;
-    progress_bar_draw(screen, BOOT_BAR_X, BOOT_BAR_Y, BOOT_BAR_W, BOOT_BAR_H,
-                      step, total, global_settings.progress_bar_radius);
+    boot_ring(screen, &vp, step, total);
 
     screen->set_viewport(last_vp);
     lcd_update();
+    mutex_unlock(&boot_lcd_mtx);
 }
 
-/* The bar alone, over what the last full paint left on the LCD, because a
- * repaint four times a second is otherwise a full-screen blit each time. The
- * fill only ever grows, so drawing over the old one needs no clearing.
+/* The ring alone, over what the last full paint left on the LCD, because a
+ * repaint twelve times a second is otherwise a full-screen blit each time. The
+ * ring's box is cleared first, since the electron moves.
  *
  * Only valid while that paint is still on screen: anything that puts up a
- * screen of its own -- the tagcache thread's commit prompt -- has to be
- * followed by a full paint before this is used again. */
-static void boot_paint_bar(int step, int total) INIT_ATTR;
-static void boot_paint_bar(int step, int total)
+ * screen of its own has to stop the animation first (boot_anim_stop()) and
+ * be followed by a full paint if the boot screen is to come back. */
+#define BOOT_RING_BOX   (BOOT_RING_R + BOOT_ELECTRON_R + 1)
+#define BOOT_ANIM_FPS   12
+
+static void boot_ring_update(void) INIT_ATTR;
+static void boot_ring_update(void)
 {
     struct screen *screen = &screens[SCREEN_MAIN];
     struct viewport vp;
     struct viewport *last_vp;
 
+    mutex_lock(&boot_lcd_mtx);
     boot_viewport(&vp);
-    vp.fg_pattern = boot_palette()->accent;
+    vp.fg_pattern = boot_palette()->bg;
     last_vp = screen->set_viewport(&vp);
 
-    progress_bar_draw(screen, BOOT_BAR_X, BOOT_BAR_Y, BOOT_BAR_W, BOOT_BAR_H,
-                      step, total, global_settings.progress_bar_radius);
+    screen->fillrect(BOOT_RING_CX - BOOT_RING_BOX, BOOT_RING_CY - BOOT_RING_BOX,
+                     2 * BOOT_RING_BOX + 1, 2 * BOOT_RING_BOX + 1);
+    boot_ring(screen, &vp, boot_step_now, boot_total_now);
 
     screen->set_viewport(last_vp);
-    lcd_update_rect(BOOT_BAR_X, BOOT_BAR_Y, BOOT_BAR_W, BOOT_BAR_H);
+    lcd_update_rect(BOOT_RING_CX - BOOT_RING_BOX, BOOT_RING_CY - BOOT_RING_BOX,
+                    2 * BOOT_RING_BOX + 1, 2 * BOOT_RING_BOX + 1);
+    mutex_unlock(&boot_lcd_mtx);
+}
+
+static void boot_anim_thread(void) INIT_ATTR;
+static void boot_anim_thread(void)
+{
+    while (boot_anim_run)
+    {
+        boot_ring_update();
+        sleep(HZ / BOOT_ANIM_FPS);
+    }
+}
+
+/* Called after the first full paint. */
+static void boot_anim_start(void) INIT_ATTR;
+static void boot_anim_start(void)
+{
+    boot_anim_run = true;
+    boot_anim_id = create_thread(boot_anim_thread, boot_anim_stack,
+                                 sizeof(boot_anim_stack), 0, "bootanim"
+                                 IF_PRIO(, PRIORITY_BACKGROUND)
+                                 IF_COP(, CPU));
+}
+
+/* Waits for the thread to exit, so it is gone before anything else draws and
+ * before INIT_ATTR memory (its code) is reclaimed. Safe to call twice. */
+static void boot_anim_stop(void) INIT_ATTR;
+static void boot_anim_stop(void)
+{
+    if (boot_anim_run)
+    {
+        boot_anim_run = false;
+        thread_wait(boot_anim_id);
+    }
+}
+
+static void boot_paint_bar(int step, int total) INIT_ATTR;
+static void boot_paint_bar(int step, int total)
+{
+    boot_step_now = step;
+    boot_total_now = total;
+    boot_ring_update();
 }
 
 static void boot_progress(enum boot_stage stage, int num, int den,
@@ -436,6 +567,12 @@ static void boot_progress(enum boot_stage stage, int num, int den,
 
     boot_paint(boot_step(stage, num, den),
                boot_chunks_done(BOOT_STAGE_COUNT));
+
+    if (!boot_anim_started)
+    {
+        boot_anim_started = true;
+        boot_anim_start();
+    }
 }
 
 static void boot_progress_bar(enum boot_stage stage, int num,
@@ -689,6 +826,7 @@ static void init(void)
     CHART("<storage_init");
     if(rc)
     {
+        boot_anim_stop();
         lcd_clear_display();
         lcd_putsf(0, 1, "ATA error: %d", rc);
         lcd_puts(0, 3, "Press button to debug");
@@ -707,6 +845,7 @@ static void init(void)
     if (rc<=0)
     {
         int line=0;
+        boot_anim_stop();
         lcd_clear_display();
         lcd_putsf(0, line++, "No partition found (%d).", rc);
         lcd_puts(0, line++, "Insert USB cable");
@@ -839,6 +978,7 @@ static void init(void)
 #if defined(CPU_PP502x) || CONFIG_CPU == S5L8702
     hang_catch_init();
 #endif
+    boot_anim_stop();
 }
 
 #ifdef CPU_PP
