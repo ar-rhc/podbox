@@ -596,6 +596,13 @@ Shadow Colour only while there is a shadow to colour.
 | Car Adapter Mode | Pauses when external power is cut and resumes when it returns, so the player follows the car's ignition. | No | **Adv** |
 | Delay Before Resume | How long to wait after power returns before resuming, so a stall or a restart does not start the music. | 5 s | **Adv** |
 
+### Features
+
+| Setting | What it does | Default | |
+|---|---|---|---|
+| Videos | Shows or hides the Videos row in the main menu, and in Browse or More where it sits. Select flips it. On by default; the row also stays hidden while there is no Videos folder on the disk. | On |  |
+| Arcade | Shows or hides the Arcade row in the main menu, and in More where it sits. Select flips it. On by default; the row also stays hidden until the File Index has found a game. | On |  |
+
 ### System
 
 | Setting | What it does | Default | |
