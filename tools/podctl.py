@@ -12,17 +12,28 @@
 
 Run with: uv run --with pyserial python3 tools/podctl.py ...
 """
-import os, sys
+import fcntl, os, queue, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import podlink
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def main(a):
+def open_link():
+    """The player's link, opened on the remembered port when there is one."""
+    try:
+        link = podlink.Link()
+    except (SystemExit, OSError):
+        podlink.forget_port()
+        link = podlink.Link(podlink.find_port())
+    podlink.remember_port(link.port)
+    return link
+
+
+def main(a, link=None):
     if not a:
         sys.exit(__doc__)
-    link = podlink.Link()
+    link = link or open_link()
     c = a[0]
     if c in ("ping", "status", "reboot", "now", "play", "pause", "toggle", "next", "prev"):
         print(link.cmd(c))
@@ -50,5 +61,22 @@ def main(a):
         sys.exit(__doc__)
 
 
+def locked(a):
+    """One call at a time (a bar and a person may both call), and one retry on
+    a stale port name: the name changes when the player is replugged."""
+    os.makedirs(os.path.dirname(podlink.PORT_CACHE), exist_ok=True)
+    with open(podlink.PORT_CACHE + ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            main(a)
+        except (queue.Empty, OSError, podlink.serial.SerialException):
+            podlink.forget_port()
+            port = podlink.find_port()
+            if not port:
+                sys.exit("no player on USB serial")
+            main(a, podlink.Link(port))
+            podlink.remember_port(port)
+
+
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    locked(sys.argv[1:])
