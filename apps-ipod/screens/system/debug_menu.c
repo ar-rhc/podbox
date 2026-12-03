@@ -2209,8 +2209,18 @@ static bool run_item(int i)
     lcd_set_backdrop(NULL);
     fg = lcd_get_foreground();
     bg = lcd_get_background();
-    lcd_set_foreground(LCD_BLACK);
-    lcd_set_background(LCD_WHITE);
+    /* Fixed colours, as the theme's could leave the text unreadable: black on
+     * white, except the battery graph, which is white on black. */
+    if (!strcasecmp(menuitems[i].desc, "Battery"))
+    {
+        lcd_set_foreground(LCD_WHITE);
+        lcd_set_background(LCD_BLACK);
+    }
+    else
+    {
+        lcd_set_foreground(LCD_BLACK);
+        lcd_set_background(LCD_WHITE);
+    }
 
     to_root = menuitems[i].function();
 
@@ -2220,9 +2230,41 @@ static bool run_item(int i)
     return to_root;
 }
 
+/* The screens System Info lists instead of Debug (System > System Info). They
+ * stay in menuitems[] with their text unchanged, so a saved shortcut still
+ * finds them by desc, and Debug just leaves them out of its list. */
+static const char * const info_descs[] = {
+    "Battery", "Disk info", "Partitions", "S.M.A.R.T.", "Hardware info",
+    "Database", "Directory cache", "View CPU stats",
+};
+
+static int item_index(const char *desc)
+{
+    for (unsigned i = 0; i < ARRAYLEN(menuitems); i++)
+        if (!strcasecmp(desc, menuitems[i].desc))
+            return i;
+    return -1;
+}
+
+static bool is_info_screen(const char *desc)
+{
+    for (unsigned k = 0; k < ARRAYLEN(info_descs); k++)
+        if (!strcasecmp(desc, info_descs[k]))
+            return true;
+    return false;
+}
+
+/* The rows of the list on screen, as indexes into menuitems[]: Debug's, or a
+ * System Info group's. Only one list is up at a time. */
+static struct
+{
+    unsigned char idx[ARRAYLEN(menuitems)];
+    int count;
+} view;
+
 static int menu_action_callback(int btn, struct gui_synclist *lists)
 {
-    int selection = gui_synclist_get_sel_pos(lists);
+    int selection = view.idx[gui_synclist_get_sel_pos(lists)];
     if (btn == ACTION_STD_OK)
     {
         /* A screen returns true when it was left for the root menu -- MENU, or
@@ -2244,6 +2286,7 @@ static const char* menu_get_name(int item, void * data,
                                     char *buffer, size_t buffer_len)
 {
     (void)data;
+    item = view.idx[item];
     if (!menuitems[item].toggle)
         return menuitems[item].desc;
     snprintf(buffer, buffer_len, "%s: %s", menuitems[item].desc,
@@ -2254,6 +2297,7 @@ static const char* menu_get_name(int item, void * data,
 static int menu_get_talk(int item, void *data)
 {
     (void)data;
+    item = view.idx[item];
     if (global_settings.talk_menu && menuitems[item].desc)
     {
         talk_number(item + 1, true);
@@ -2263,15 +2307,51 @@ static int menu_get_talk(int item, void *data)
     return 0;
 }
 
-int debug_menu(void)
+static int show_view(char *title)
 {
     struct simplelist_info info;
 
-    simplelist_info_init(&info, "Debug", ARRAYLEN(menuitems), NULL);
+    simplelist_info_init(&info, title, view.count, NULL);
     info.action_callback = menu_action_callback;
     info.get_name        = menu_get_name;
     info.get_talk        = menu_get_talk;
     return simplelist_show_list(&info) ? MENU_ATTACHED_USB : 0;
+}
+
+int debug_menu(void)
+{
+    view.count = 0;
+    for (unsigned i = 0; i < ARRAYLEN(menuitems); i++)
+        if (!is_info_screen(menuitems[i].desc))
+            view.idx[view.count++] = i;
+    return show_view("Debug");
+}
+
+/* A System Info group: the screens named, as a list. Screens this build does
+ * not have are left out. */
+static int info_group(char *title, const char * const *descs, int n)
+{
+    view.count = 0;
+    for (int k = 0; k < n; k++)
+    {
+        int i = item_index(descs[k]);
+        if (i >= 0)
+            view.idx[view.count++] = i;
+    }
+    return view.count ? show_view(title) : 0;
+}
+
+int debug_storage_menu(void)
+{
+    static const char * const descs[] =
+        { "Disk info", "Partitions", "S.M.A.R.T." };
+    return info_group("Storage", descs, ARRAYLEN(descs));
+}
+
+int debug_library_menu(void)
+{
+    static const char * const descs[] = { "Database", "Directory cache" };
+    return info_group("Library", descs, ARRAYLEN(descs));
 }
 
 bool run_debug_screen(char* screen)
@@ -2282,4 +2362,10 @@ bool run_debug_screen(char* screen)
 
     splash(HZ, ID2P(LANG_FILE_NOT_FOUND));
     return false;
+}
+
+/* One screen from a System Info row, reported the way the menu wants it */
+int debug_info_screen(void *desc)
+{
+    return run_debug_screen((char *)desc) ? MENU_ATTACHED_USB : 0;
 }

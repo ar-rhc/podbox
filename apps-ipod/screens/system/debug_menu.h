@@ -18,4 +18,10 @@ int  debug_menu(void);
  * ordinary exit or for a label that names no screen. */
 bool run_debug_screen(char* screen);
 
+/* System Info's rows: the screens that moved out of Debug. Each returns
+ * MENU_ATTACHED_USB when left for the root menu, else 0. */
+int debug_storage_menu(void);
+int debug_library_menu(void);
+int debug_info_screen(void *desc);
+
 #endif

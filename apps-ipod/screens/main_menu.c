@@ -444,6 +444,28 @@ static int debug_menu_callback(int action,
 MENUITEM_FUNCTION(debug_menu_item, MENU_FUNC_CHECK_RETVAL, ID2P(LANG_DEBUG),
                   debug_menu, debug_menu_callback, Icon_NOICON);
 
+/* System Info: today's screen as Overview, and the information screens that
+ * used to sit in Debug, where they were hidden unless "Show Debug Menu" was
+ * on. */
+MENUITEM_FUNCTION(overview_item, MENU_FUNC_CHECK_RETVAL, "Overview",
+                  show_info, NULL, Icon_NOICON);
+MENUITEM_FUNCTION_W_PARAM(sysinfo_battery_item, MENU_FUNC_CHECK_RETVAL,
+                  "Battery", debug_info_screen, (void *)"Battery",
+                  NULL, Icon_NOICON);
+MENUITEM_FUNCTION(sysinfo_storage_item, MENU_FUNC_CHECK_RETVAL, "Storage",
+                  debug_storage_menu, NULL, Icon_NOICON);
+MENUITEM_FUNCTION_W_PARAM(sysinfo_hardware_item, MENU_FUNC_CHECK_RETVAL,
+                  "Hardware info", debug_info_screen, (void *)"Hardware info",
+                  NULL, Icon_NOICON);
+MENUITEM_FUNCTION(sysinfo_library_item, MENU_FUNC_CHECK_RETVAL, "Library",
+                  debug_library_menu, NULL, Icon_NOICON);
+MENUITEM_FUNCTION_W_PARAM(sysinfo_cpu_item, MENU_FUNC_CHECK_RETVAL,
+                  "CPU stats", debug_info_screen, (void *)"View CPU stats",
+                  NULL, Icon_NOICON);
+MAKE_MENU(system_info_menu, ID2P(LANG_ROCKBOX_INFO), 0, Icon_NOICON,
+          &overview_item, &sysinfo_battery_item, &sysinfo_storage_item,
+          &sysinfo_hardware_item, &sysinfo_library_item, &sysinfo_cpu_item);
+
 MENUITEM_FUNCTION(show_license_item, MENU_FUNC_CHECK_RETVAL,
                   ID2P(LANG_LICENSE),
                   show_license, NULL, Icon_NOICON);
@@ -461,7 +483,7 @@ MENUITEM_FUNCTION(bg_task_info, MENU_FUNC_CHECK_RETVAL,
                   bg_task_info_item, NULL, Icon_NOICON);
 
 MAKE_MENU(info_menu, ID2P(LANG_SYSTEM), 0, Icon_System_menu,
-          &show_about_item, &show_info_item, &show_credits_item,
+          &show_about_item, &system_info_menu, &show_credits_item,
           &bg_task_info, &show_license_item,
           &debug_menu_item);
 
