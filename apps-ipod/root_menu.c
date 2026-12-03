@@ -2325,7 +2325,16 @@ void root_menu(void)
                  * button to be handled by HOST instead of rockbox */
                 ignore_back_button_stub(true);
 
-                next_screen = do_menu(&root_menu_, &selected, NULL, false);
+                /* BACK or MENU at the root goes to Now Playing while something
+                 * is playing, and otherwise does nothing: it used to re-open
+                 * whichever screen was left last, which could be any submenu. */
+                do
+                {
+                    next_screen = do_menu(&root_menu_, &selected, NULL, false);
+                    if (next_screen == GO_TO_PREVIOUS
+                        && (audio_status() & AUDIO_STATUS_PLAY))
+                        next_screen = GO_TO_WPS;
+                } while (next_screen == GO_TO_PREVIOUS);
                 if (next_screen >= 0 || next_screen == GO_TO_PREVIOUS_MUSIC)
                     transition_begin(TRANSITION_FORWARD);
 
