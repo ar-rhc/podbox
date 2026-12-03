@@ -46,7 +46,7 @@ bool iap_library_queue_lent(void);
 /* The dock's serial line and USB share the lists. Each claims them while its
  * accessory is there, and close lets go of that claim; the lists are freed
  * once neither holds one. */
-enum { IAP_LIBRARY_SERIAL = 1, IAP_LIBRARY_USB = 2 };
+enum { IAP_LIBRARY_SERIAL = 1, IAP_LIBRARY_USB = 2, IAP_LIBRARY_REMOTE = 4 };
 void iap_library_claim(int transport);
 void iap_library_close(int transport);
 /* USB iAP1 calls the entry points under a lock the playback threads also

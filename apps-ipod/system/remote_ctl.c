@@ -28,6 +28,11 @@
 #include "system/live_log.h"
 #include "system/volume.h"
 #include "metadata.h"
+#ifdef IPOD_ACCESSORY_PROTOCOL
+#include "iap/iap-core.h"
+#include "iap/iap-library.h"
+#include "playlist.h"
+#endif
 #include "system/remote_ctl.h"
 
 #define RING_SIZE   2048
@@ -543,6 +548,115 @@ static void cmd_setting(bool write, char *arg)
     setting_reply(write ? "set" : "setting", i);
 }
 
+/* ---- library: lib reset | count <type> | name <type> <first> <n> |
+ *      select <type> <index> | up <type> ----
+ * The browser a car uses over the dock connector (iap/iap-library.c), driven
+ * from this link. Types: 1 playlist, 2 artist, 3 album, 4 genre, 5 track.
+ * select on an artist, album or genre narrows the lists below it; select on a
+ * track (5) plays it; up goes back a level. Lists build in the background, so
+ * a call waits for them (up to 15 s). */
+#ifdef IPOD_ACCESSORY_PROTOCOL
+#define LIB_UP 0xFFFFFFFFu
+static bool lib_claimed;
+
+static bool lib_ready(void)
+{
+    long until = current_tick + 15 * HZ;
+
+    if (iap_accessory_present())
+    {
+        reply("err a dock is connected");
+        return false;
+    }
+    if (!lib_claimed)
+    {
+        iap_library_claim(IAP_LIBRARY_REMOTE);
+        lib_claimed = true;
+    }
+    while (iap_library_building() && TIME_BEFORE(current_tick, until))
+        sleep(HZ / 10);
+    return true;
+}
+
+static void lib_release(void)
+{
+    if (lib_claimed)
+    {
+        iap_library_close(IAP_LIBRARY_REMOTE);
+        lib_claimed = false;
+    }
+}
+
+static void cmd_lib(char *arg)
+{
+    char *sub = arg, *rest = strchr(arg, ' ');
+    unsigned long v[3] = { 0, 0, 0 };
+    int n = 0;
+
+    if (rest)
+        *rest++ = '\0';
+    for (; rest && *rest && n < 3; n++)
+    {
+        v[n] = strtoul(rest, &rest, 10);
+        while (*rest == ' ')
+            rest++;
+    }
+    if (!lib_ready())
+        return;
+
+    if (!strcmp(sub, "reset"))
+    {
+        iap_library_reset();
+        reply("ok");
+    }
+    else if (!strcmp(sub, "count") && n >= 1)
+    {
+        uint32_t count;
+
+        if (iap_library_count(v[0], &count))
+            reply("lib count %lu %lu", v[0], (unsigned long)count);
+        else
+            reply("err no list");
+    }
+    else if (!strcmp(sub, "name") && n >= 3)
+    {
+        char name[80];
+
+        if (v[2] > 8)
+            v[2] = 8;
+        for (unsigned long i = 0; i < v[2]; i++)
+        {
+            if (!iap_library_name(v[0], v[1] + i, name, sizeof(name)))
+                break;
+            for (char *p = name; *p; p++)
+                if (*p == '\t' || *p == '\n' || *p == '\r')
+                    *p = ' ';
+            reply("lib %lu\t%s", v[1] + i, name);
+        }
+        reply("end");
+    }
+    else if (!strcmp(sub, "select") && n >= 2)
+    {
+        if (v[0] == 5 && iap_library_tracks_are_queue())
+            reply(v[1] < (unsigned long)playlist_amount() && iap_skip_to(v[1])
+                  ? "ok" : "err bad index");
+        else
+        {
+            bool ok = iap_library_select(v[0], v[1], IAP_LIBRARY_SORT_DEFAULT);
+
+            while (iap_library_building())
+                sleep(HZ / 10);
+            reply(ok ? "ok" : "err bad selection");
+        }
+    }
+    else if (!strcmp(sub, "up") && n >= 1)
+        reply(iap_library_select(v[0], LIB_UP, IAP_LIBRARY_SORT_DEFAULT)
+              ? "ok" : "err");
+    else
+        reply("err usage: lib reset|count <type>|name <type> <first> <n>|select <type> <index>|up <type>");
+}
+#endif
+
 static void run_line(char *l)
 {
     char *arg = strchr(l, ' ');
@@ -571,6 +685,10 @@ static void run_line(char *l)
     else if (!strcmp(l, "play") || !strcmp(l, "pause") || !strcmp(l, "toggle")
              || !strcmp(l, "next") || !strcmp(l, "prev") || !strcmp(l, "vol"))
         cmd_transport(l, arg);
+#ifdef IPOD_ACCESSORY_PROTOCOL
+    else if (!strcmp(l, "lib"))
+        cmd_lib(arg);
+#endif
     else if (!strcmp(l, "settings"))
         cmd_settings();
     else if (!strcmp(l, "setting"))
@@ -607,6 +725,9 @@ static void remote_thread(void)
         remote_loops++;
         if (!live_log_on())
         {
+#ifdef IPOD_ACCESSORY_PROTOCOL
+            lib_release();
+#endif
             put_abort();
             ring_tail = ring_head;
             used = 0;

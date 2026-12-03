@@ -69,6 +69,10 @@ button:hover{border-color:var(--acc)}button.main{background:var(--acc);border-co
 <div class="btns"><button onclick="cmd('prev')">Previous</button><button id="pp" class="main" onclick="cmd('toggle')">Play / Pause</button><button onclick="cmd('next')">Next</button></div>
 <div class="btns"><button onclick="cmd('voldn')">Volume down</button><button onclick="cmd('volup')">Volume up</button></div>
 </div>
+<div class="card"><h1>Library</h1>
+<div class="btns" style="margin-top:0"><button onclick="lib(1)">Playlists</button><button onclick="lib(2)">Artists</button><button onclick="lib(3)">Albums</button><button onclick="lib(5)">Songs</button></div>
+<div id="path" class="note" style="margin-top:.6rem"></div><div id="list"></div>
+<div class="btns"><button id="more" style="display:none" onclick="more()">More</button><button id="again" style="display:none" onclick="again()">Start over</button></div></div>
 <div class="card"><h1>Switches</h1><div id="sets" class="note">Loading</div></div>
 <div id="status"></div>
 </main>
@@ -102,6 +106,32 @@ async function sets(){
       $('status').textContent=x.reply||'';sets()};
     d.appendChild(b);$('sets').appendChild(d)});
 }
+let L={type:0,first:0};
+async function lib(type){
+  if(!L.type||L.root!==type){await fetch('/api/lib/reset',{method:'POST',headers:H});}
+  L={type:type,first:0,root:type};$('list').innerHTML='';$('path').textContent='';load();
+}
+async function load(){
+  $('status').textContent='Loading';
+  const r=await (await fetch('/api/lib?type='+L.type+'&first='+L.first+'&n=8')).json();
+  $('status').textContent='';
+  if(!r.rows.length&&!L.first){$('list').innerHTML='<div class="note">Nothing here: '+(r.error||'')+'</div>';}
+  r.rows.forEach(x=>{
+    const d=document.createElement('div');d.className='row';d.style.cursor='pointer';
+    d.innerHTML='<div></div>';d.firstChild.textContent=x.name;d.onclick=()=>pick(x);$('list').appendChild(d)});
+  L.first+=r.rows.length;
+  $('more').style.display=r.rows.length==8?'':'none';$('again').style.display='';
+}
+function more(){load()}
+async function pick(x){
+  const t=L.type;
+  const x1=await (await fetch('/api/lib/select?type='+t+'&index='+x.index,{method:'POST',headers:H})).json();
+  $('status').textContent=x1.reply==='ok'?'':x1.reply;
+  if(t==1||t==5){$('list').innerHTML='';$('path').textContent='Playing: '+x.name;$('more').style.display='none';setTimeout(now,800);return}
+  $('path').textContent=($('path').textContent?$('path').textContent+' > ':'')+x.name;
+  L={type:t==2?3:5,first:0,root:L.root};$('list').innerHTML='';load();
+}
+function again(){lib(L.root||2)}
 now();sets();setInterval(now,2000);
 </script>"""
 
@@ -124,6 +154,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif self.path == "/api/now":
             n = parse_now(pod("now"))
             self.send(json.dumps(dict(ok=True, **n) if n else dict(ok=False)))
+        elif self.path.startswith("/api/lib?"):
+            q = dict(p.split("=", 1) for p in self.path.split("?", 1)[1].split("&") if "=" in p)
+            t, f, n = q.get("type", ""), q.get("first", "0"), q.get("n", "8")
+            if not (t.isdigit() and f.isdigit() and n.isdigit()):
+                return self.send_error(400)
+            rows = []
+            for l in pod("lib", "name", t, f, n).splitlines():
+                m = re.match(r"lib (\d+)\t(.*)$", l)
+                if m:
+                    rows.append(dict(index=int(m[1]), name=m[2]))
+            self.send(json.dumps(dict(rows=rows, error=None if rows else pod("lib", "count", t))))
         elif self.path == "/api/settings":
             self.send(json.dumps(parse_settings(pod("settings"))))
         else:
@@ -137,6 +178,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         q = dict(p.split("=", 1) for p in query.split("&") if "=" in p)
         if path == "/api/cmd" and q.get("name") in TRANSPORT:
             self.send(json.dumps(dict(reply=pod(*TRANSPORT[q["name"]].split()))))
+        elif path == "/api/lib/reset":
+            self.send(json.dumps(dict(reply=pod("lib", "reset"))))
+        elif path == "/api/lib/select" and q.get("type", "").isdigit() and q.get("index", "").isdigit():
+            self.send(json.dumps(dict(reply=pod("lib", "select", q["type"], q["index"]))))
         elif path == "/api/set":
             from urllib.parse import unquote
             name, value = unquote(q.get("name", "")), unquote(q.get("value", ""))
