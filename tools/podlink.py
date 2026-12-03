@@ -3,7 +3,9 @@
 Used by podctl.py and devconsole.py. Needs pyserial. Lines the player logs are
 "<ms> <tag> key=value ..."; replies start "> " and file or picture data "d ".
 """
-import base64, glob, queue, struct, threading, time, zlib
+import base64, glob, os, queue, struct, threading, time, zlib
+
+PORT_CACHE = os.path.expanduser("~/.cache/podbox-port")
 
 try:
     import serial
@@ -25,9 +27,30 @@ def find_port(seconds=4):
     return None
 
 
+def cached_port():
+    """The port name from the last good connection, or None."""
+    try:
+        port = open(PORT_CACHE).read().strip()
+        return port if os.path.exists(port) else None
+    except OSError:
+        return None
+
+
+def remember_port(port):
+    os.makedirs(os.path.dirname(PORT_CACHE), exist_ok=True)
+    open(PORT_CACHE, "w").write(port)
+
+
+def forget_port():
+    try:
+        os.remove(PORT_CACHE)
+    except OSError:
+        pass
+
+
 class Link:
     def __init__(self, port=None, on_log=None):
-        self.port = port or find_port()
+        self.port = port or cached_port() or find_port()
         if not self.port:
             raise SystemExit("no player on USB serial: set USB Serial Log on and plug it in")
         self.s = serial.Serial(self.port, 115200, timeout=0.2)
